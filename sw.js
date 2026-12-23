@@ -8,5 +8,8 @@ self.addEventListener('activate', e => {
 });
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
-  e.respondWith(caches.open(CACHE).then(c => c.match(e.request, { ignoreSearch: true })).then(r => r || fetch(e.request)));
+  e.respondWith(caches.open(CACHE).then(c => c.match(e.request, { ignoreSearch: true })).then(r => r || fetch(e.request).then(n => { // put back anything the browser or another app on this site removed
+    if (n.ok && n.type === 'basic') { const copy = n.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
+    return n;
+  })));
 });

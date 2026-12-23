@@ -18,9 +18,8 @@ function clean(o) { // accept only the shape we know (used for saved state and r
     if (!BY[k]) continue;
     const c = o.kan[k] || {}, r = f.kan[k] = {};
     if (c.known) r.known = 1;
-    if (c.pile) r.pile = 1;
     if (typeof c.note === 'string' && c.note) r.note = c.note.slice(0, 500);
-    if (Number.isFinite(c.st)) Object.assign(r, { st: n(c.st, 0, 0, STEP.length - 1), due: n(c.due, 0, 0, 1e6), lap: n(c.lap, 0, 0, 999), miss: BY[k].w.map((_, i) => n(c.miss?.[i], 0, 0, 99)) });
+    if (Number.isFinite(c.st)) Object.assign(r, { st: n(c.st, 0, 0, STEP.length - 1), due: n(c.due, 0, 0, 1e6), lap: n(c.lap, 0, 0, 999), miss: BY[k].w.map((_, i) => n(c.miss?.[i], 0, 0, 99)), ...(c.pile ? { pile: 1 } : {}) });
   }
   if (Array.isArray(o.next)) f.next = o.next.filter(k => BY[k]);
   if (o.day) f.day = { d: n(o.day.d, 0, 0, 1e6), n: n(o.day.n, 0, 0, 999), r: n(o.day.r, 0, 0, 9999) };
@@ -76,9 +75,9 @@ if (synth) { findVoice(); synth.addEventListener?.('voiceschanged', findVoice); 
 function say(t, auto) {
   if (auto && !S.set.say) return;
   findVoice();
-  if (!voice) { if (!auto || !warned) toast('No Japanese voice on this device yet. In Android settings, open Text-to-speech and install Japanese.'); warned = true; return; }
+  if (!synth || (!voice && synth.getVoices().length)) { if (!auto || !warned) toast('No Japanese voice on this device yet. In Android settings, open Text-to-speech and install Japanese.'); warned = true; return; }
   synth.cancel();
-  const u = new SpeechSynthesisUtterance(t); u.voice = voice; u.lang = 'ja-JP'; u.rate = .9; synth.speak(u);
+  const u = new SpeechSynthesisUtterance(t); if (voice) u.voice = voice; u.lang = 'ja-JP'; u.rate = .9; synth.speak(u);
 }
 let tt;
 function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 4200); }
@@ -225,6 +224,7 @@ function writer(el, d, guide, done) {
     const c = e.getCoalescedEvents?.() || []; for (const x of c.length ? c : [e]) pts.push(pt(x));
     g('lv').setAttribute('d', 'M' + pts.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L'));
   };
+  svg.oncontextmenu = e => e.preventDefault();
   svg.onpointercancel = e => { if (e.pointerId === live) drop(); };
   svg.onpointerup = e => { if (e.pointerId !== live) return; pts.push(pt(e)); drop(); const u = resample(pts); if (u.L >= 2) check(u); };
   function check(u) {
@@ -236,9 +236,9 @@ function writer(el, d, guide, done) {
     }
     miss++; slips++;
     ms(fit({ p: [...u.p].reverse(), L: u.L }, refs[at]) < 1 ? 'Right line, wrong direction.' : got > 0 ? `That is stroke ${got + 1}. Stroke ${at + 1} comes first.` : 'Not quite. Try that stroke again.');
-    if (miss >= 2) { if (miss === 2) helped++; hint(); }
+    if (miss >= 2) { if (!g('hs').innerHTML) helped++; hint(); }
   }
-  g('hint').onclick = () => { helped++; hint(); };
+  g('hint').onclick = () => { if (!g('hs').innerHTML) helped++; hint(); };
   g('redo').onclick = () => { at = miss = 0; draw(); ms('From the first stroke.'); };
   g('mine').onclick = () => end(true);
 }

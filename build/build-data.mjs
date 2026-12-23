@@ -86,9 +86,11 @@ function tokRuby(t) { if (!hasK(t.s)) return t.s; if (/^来/.test(t.s) && t.h ==
 function sentRuby(s, w) { let i = 0, o = '', hit = false; for (const t of s.toks) { const p = s.ja.indexOf(t.s, i); if (p < 0) { if (hasK(t.s)) return null; continue; } const gap = s.ja.slice(i, p); if (hasK(gap)) return null; const r = tokRuby(t); if (r == null) return null; const me = !hit && t.h === w.w; if (me) hit = true; o += gap + (me ? `<${r}>` : r); i = p + t.s.length; }
   const end = s.ja.slice(i); return hasK(end) || !hit ? null : o + end; }
 const BAD = /セックス|殺|自殺|死体|レイプ|強姦|ナチ|裸|売春|麻薬|sex|rape|naked|suicide/i;
+// counters whose sound changes after a number: the corpus gives no reading, so skip those sentences
+const IRREG = /[134680１３４６８０一三四六八十百何]\{分\|ふん|[13680１３６８０一三六八十百何]\{[本杯匹]\||(?<![\d０-９])[12１２一二]\{人\|にん|[\d０-９一二三四五六七八九十]\{日\|ひ|(?<![\d０-９])[1-9１-９]\{日\|にち|\{[三何]\|[^}]+\}\{[本杯匹]\|[ほはひ]|\{[一三四六八十]\|[^}]+\}\{分\|ふん|\{[一二三四五六七八九十]\|[^}]+\}\{日\|ひ|\{七\|しち\}\{歳/;
 function sentences(w) { const c = (idx.get(w.w) || []).map(id => sents[id]).filter(s => !BAD.test(s.ja + s.en) && s.toks.some(t => t.h === w.w && (!t.r || t.r === w.r)) && (valid.get(w.w)?.size === 1 || s.toks.some(t => t.h === w.w && t.r === w.r) || reads.get(w.w)?.r === w.r))
     .map(s => [s, Math.abs(s.ja.length - 16) + [...s.ja].filter(x => isK(x) && lvl(x) < 2).length * 6 - (s.toks.some(t => t.h === w.w && t.ok) ? 8 : 0)]).sort((a, b) => a[1] - b[1]);
-  const out = [], heads = new Set(); for (const [s] of c) { const h = s.ja.slice(0, 5), e = s.ja.slice(-7); if (heads.has(h) || heads.has(e)) continue; const r = sentRuby(s, w); if (!r) continue; heads.add(h); heads.add(e); out.push([r, s.en.trim()]); if (out.length >= 8) break; } return out; }
+  const out = [], heads = new Set(); for (const [s] of c) { const h = s.ja.slice(0, 5), e = s.ja.slice(-7); if (heads.has(h) || heads.has(e)) continue; const r = sentRuby(s, w); if (!r || IRREG.test(r)) continue; heads.add(h); heads.add(e); out.push([r, s.en.trim()]); if (out.length >= 8) break; } return out; }
 
 // ---------- plausible wrong readings
 const stems = c => [...new Set([...(K[c]?.readings_on || []), ...(K[c]?.readings_kun || []).map(x => x.split('.')[0])].map(x => hira(x).replace(/-/g, '')))];
