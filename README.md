@@ -1,5 +1,5 @@
 # Sumi (kanji app)
-Offline PWA for the Android tablet: write a kanji with the stylus, learn its words, quiz, SRS. N3 first, then N2 (733 kanji, most used first).
+Offline PWA for the Android tablet: write a kanji with the stylus, learn its words, quiz, SRS. All JLPT levels, N5 to N1; levels are chosen in Settings (default N3, N2, N1), most used first inside a level.
 
 - `index.html` styles, `app.js` logic, `data.js` generated data, `sw.js` offline cache. After any change bump `CACHE` in `sw.js`.
 - Progress: localStorage key `sumi.v1` (do not rename). Backup and restore are in Settings.

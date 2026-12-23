@@ -8,8 +8,8 @@ const isK = c => /[\u4e00-\u9fff々]/.test(c), hasK = s => [...s].some(isK);
 const hira = s => s.replace(/[\u30a1-\u30f6]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
 const lvl = c => c === '々' ? 5 : (K[c]?.jlpt_new || 0);
 
-// ---------- order: N3 then N2, most used first
-const order = [3, 2].flatMap(l => Object.keys(K).filter(c => K[c].jlpt_new === l).sort((a, b) => (K[a].freq || 9999) - (K[b].freq || 9999)));
+// ---------- order: N5 to N1, most used first inside each level
+const order = [5, 4, 3, 2, 1].flatMap(l => Object.keys(K).filter(c => K[c].jlpt_new === l).sort((a, b) => (K[a].freq || 9999) - (K[b].freq || 9999)));
 const pos = new Map(order.map((c, i) => [c, i]));
 
 // ---------- strokes + components
@@ -90,7 +90,7 @@ const BAD = /セックス|殺|自殺|死体|レイプ|強姦|ナチ|裸|売春|�
 const IRREG = /[134680１３４６８０一三四六八十百何]\{分\|ふん|[13680１３６８０一三六八十百何]\{[本杯匹]\||(?<![\d０-９])[12１２一二]\{人\|にん|[\d０-９一二三四五六七八九十]\{日\|ひ|(?<![\d０-９])[1-9１-９]\{日\|にち|\{[三何]\|[^}]+\}\{[本杯匹]\|[ほはひ]|\{[一三四六八十]\|[^}]+\}\{分\|ふん|\{[一二三四五六七八九十]\|[^}]+\}\{日\|ひ|\{七\|しち\}\{歳/;
 function sentences(w) { const c = (idx.get(w.w) || []).map(id => sents[id]).filter(s => !BAD.test(s.ja + s.en) && s.toks.some(t => t.h === w.w && (!t.r || t.r === w.r)) && (valid.get(w.w)?.size === 1 || s.toks.some(t => t.h === w.w && t.r === w.r) || reads.get(w.w)?.r === w.r))
     .map(s => [s, Math.abs(s.ja.length - 16) + [...s.ja].filter(x => isK(x) && lvl(x) < 2).length * 6 - (s.toks.some(t => t.h === w.w && t.ok) ? 8 : 0)]).sort((a, b) => a[1] - b[1]);
-  const out = [], heads = new Set(); for (const [s] of c) { const h = s.ja.slice(0, 5), e = s.ja.slice(-7); if (heads.has(h) || heads.has(e)) continue; const r = sentRuby(s, w); if (!r || IRREG.test(r)) continue; heads.add(h); heads.add(e); out.push([r, s.en.trim()]); if (out.length >= 8) break; } return out; }
+  const out = [], heads = new Set(); for (const [s] of c) { const h = s.ja.slice(0, 5), e = s.ja.slice(-7); if (heads.has(h) || heads.has(e)) continue; const r = sentRuby(s, w); if (!r || IRREG.test(r)) continue; heads.add(h); heads.add(e); out.push([r, s.en.trim()]); if (out.length >= 6) break; } return out; }
 
 // ---------- plausible wrong readings
 const stems = c => [...new Set([...(K[c]?.readings_on || []), ...(K[c]?.readings_kun || []).map(x => x.split('.')[0])].map(x => hira(x).replace(/-/g, '')))];
@@ -101,17 +101,17 @@ function wrong(w) { const ok = valid.get(w.w) || new Set([w.r]), o = new Set(), 
 
 // ---------- pick words
 const byK = new Map(); for (const e of entries) for (const c of new Set(e.w)) if (pos.has(c)) { if (!byK.has(c)) byK.set(c, []); byK.get(c).push(e); }
-const taken = new Map(), data = []; let noS = 0;
+const taken = new Map(), data = [], dropped = []; let noS = 0;
 for (const c of order) { const me = pos.get(c), k = K[c];
-  const cand = (byK.get(c) || []).filter(e => !e.kata && e.w.length <= 6).map(e => { const j = jlpt.get(e.w + '|' + e.r) || 0, u = use.get(e.w) || 0; let s = Math.log2(1 + u) * 1.1 + ({ 5: 5, 4: 5, 3: 6, 2: 5, 1: 1, 0: 0 })[j];
+  const cand = (byK.get(c) || []).filter(e => !e.kata && e.w.length <= 6).map(e => { const j = jlpt.get(e.w + '|' + e.r) || 0, u = use.get(e.w) || 0; let s = Math.log2(1 + u) * 1.1 + ({ 5: 5, 4: 5, 3: 6, 2: 5, 1: k.jlpt_new === 1 ? 5 : 1, 0: 0 })[j];
       for (const x of e.w) if (isK(x) && x !== c) { if (lvl(x) < 2) s -= 5; else if (pos.has(x) && pos.get(x) > me) s -= 2; } if (e.uk) s -= 5; if (e.odd) s -= 6; if (!e.first) s -= 3; if (e.w.length > 4) s -= 2; if (taken.has(e.w)) s -= 3; if (!idx.has(e.w)) s -= 4; return { e, s, j, u }; }).sort((a, b) => b.s - a.s);
   const out = [], rs = {}; for (let pass = 0; pass < 2 && out.length < 4; pass++) for (const x of cand) { if (out.length >= 4 || out.some(o => o.e === x.e || o.e.w === x.e.w)) continue; if (x.s < 2 && out.length >= 2) continue; const a = x.a || (x.a = align(x.e.w, x.e.r)); if (!a) continue; const r = a.find(t => t[0].includes(c))?.[1]; if (!pass && (rs[r] || 0) >= 2) continue; rs[r] = (rs[r] || 0) + 1; out.push(x); }
   const words = out.map(({ e, j, a }) => { taken.set(e.w, 1); const w = { w: e.w, r: e.r, a }; const s = sentences(w); if (!s.length) noS++; return { f: ruby(a), g: e.g, p: /^v/.test(e.pos) ? 'v' : /^adj/.test(e.pos) ? 'a' : /^adv/.test(e.pos) ? 'd' : 'n', j, x: wrong(w), s }; });
-  if (!words.length) continue;
+  if (!words.length) { dropped.push(c); continue; }
   const ph = kv[c]?.tree && phonOf(kv[c].tree); const phr = ph && ph !== c && K[ph] ? k.readings_on.map(hira).filter(r => K[ph].readings_on.map(hira).includes(r))[0] : null;
   data.push({ k: c, l: k.jlpt_new, m: k.meanings.slice(0, 4).map(x => x.toLowerCase()), on: k.readings_on.map(hira), ku: k.readings_kun, c: comps(kv[c].tree), ph: phr ? [ph, phr] : 0, z: similar(c), st: kv[c].paths, w: words }); }
 // meaning of every lookalike that is not itself in the list
-const extra = {}; for (const d of data) for (const z of d.z) if (!pos.has(z)) extra[z] = K[z].meanings.slice(0, 2).map(x => x.toLowerCase());
+const extra = {}; for (const d of data) for (const z of d.z) if (!data.some(x => x.k === z)) extra[z] = K[z].meanings.slice(0, 2).map(x => x.toLowerCase());
 fs.writeFileSync(path.join(here, '..', 'data.js'), 'window.KDATA=' + JSON.stringify(data) + ';\nwindow.KEXTRA=' + JSON.stringify(extra) + ';\n');
-const W = data.flatMap(d => d.w); console.log({ kanji: data.length, words: W.length, few: data.filter(d => d.w.length < 2).map(d => d.k).join(''), noSent: noS, sent: W.reduce((a, w) => a + w.s.length, 0), noComp: data.filter(d => d.c.length < 2).map(d => d.k).join(''), fewWrong: W.filter(w => w.x.length < 3).length, noSim: data.filter(d => d.z.length < 3).map(d => d.k).join(''), MB: fs.statSync(path.join(here, '..', 'data.js')).size / 1e6 });
+const W = data.flatMap(d => d.w); console.log({ dropped: dropped.join(''), levels: [5, 4, 3, 2, 1].map(l => 'N' + l + ' ' + data.filter(d => d.l === l).length).join(', '), kanji: data.length, words: W.length, few: data.filter(d => d.w.length < 2).map(d => d.k).join(''), noSent: noS, sent: W.reduce((a, w) => a + w.s.length, 0), noComp: data.filter(d => d.c.length < 2).map(d => d.k).join(''), fewWrong: W.filter(w => w.x.length < 3).length, noSim: data.filter(d => d.z.length < 3).map(d => d.k).join(''), MB: fs.statSync(path.join(here, '..', 'data.js')).size / 1e6 });
 for (const c of ['情', '政', '来', '未', '難', '優']) { const d = data.find(x => x.k === c); if (d) console.log(JSON.stringify({ ...d, st: d.st.length, w: d.w.map(w => ({ ...w, s: w.s.slice(0, 2) })) })); }
