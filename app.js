@@ -133,8 +133,8 @@ function home() {
     : ['Done for today', nextText()];
   const main = S.pause !== null ? '<button class="btn go" id="res">Continue studying</button>' : left ? '<button class="btn go" id="go">Start</button>' : newList().length ? '<button class="btn go" id="more">Learn one more</button>' : '';
   show(`<div class="top"><span class="logo" lang="ja">墨</span><h1>Sumi</h1><span class="sp"></span><button class="ico" id="set" aria-label="Settings">${I.gear}</button></div>
-  <div class="home"><div class="hero"><button class="seal" id="face" aria-label="Open ${face.k}"><svg viewBox="0 0 109 109"></svg></button></div><div>
-  <h2>${h}</h2><p class="dim">${sub}</p>${stats()}${main}
+  <div class="home"><button class="seal" id="face" aria-label="Open ${face.k}"><svg viewBox="0 0 109 109"></svg></button><div>
+  <h2>${h}</h2><p class="dim">${sub}</p><div class="perch"></div>${stats()}${main}
   ${!S.tested && !any ? '<button class="btn" id="test" style="width:100%">Skip what you know: quick level test</button>' : ''}
   <div class="menu"><button id="mine"><i lang="ja" aria-hidden="true">私</i><span>My kanji</span><span>${Object.keys(S.kan).filter(learning).length ? 'what you learned and when it returns' : 'nothing learned yet'}</span></button>
   <button id="read" ${any ? '' : 'disabled'}><i lang="ja" aria-hidden="true">読</i><span>Read sentences</span><span>from your words</span></button>
@@ -142,7 +142,7 @@ function home() {
   <button id="pile" ${pile().length ? '' : 'disabled'}><i lang="ja" aria-hidden="true">難</i><span>Trouble pile</span><span>${pile().length ? pile().length + ' to drill' : 'empty'}</span></button>
   <button id="all"><i lang="ja" aria-hidden="true">全</i><span>All kanji</span><span>N5 to N1</span></button>
   ${S.pause === null && any ? '<button id="pau"><i lang="ja" aria-hidden="true">休</i><span>Pause</span><span>freeze all reviews</span></button>' : ''}</div></div></div>`);
-  animate($('#face svg'), face); $('.hero').append(CAT);
+  animate($('#face svg'), face); CAT.classList.remove('talk'); $('.perch').append(CAT);
   on('face', () => detail(face.k, home)); on('set', settings); on('go', () => session(p)); on('more', () => session({ n: newList().slice(0, 1), r: [] }));
   on('res', pauseOff); on('pau', pauseOn); on('test', levelTest); on('read', reading); on('look', lookDrill); on('pile', () => drill(shuf(pile()).slice(0, 12))); on('all', list); on('mine', mine);
 }
@@ -318,7 +318,7 @@ function ask(q, done, test) { // test: no feedback, with an "I don't know" butto
 function frame(title) { show('<div id="body" style="flex:1;display:flex;flex-direction:column"></div>', title); $('#tr').innerHTML = '<div class="bar"><i id="pr"></i></div>'; }
 let slot = null;
 function prog(x) { const p = $('#pr'); if (p) p.style.transform = `scaleX(${Math.min(1, x)})`; }
-function finish(html, extra = '') { prog(1); $('#body').innerHTML = `<div class="q" style="text-align:center">${html}<div class="row" style="justify-content:center;margin-top:24px"><button class="btn go" id="ok">Finish</button>${extra}</div></div>`; $('#body .q').append(CAT); on('ok', home); }
+function finish(html, extra = '') { prog(1); $('#body').innerHTML = `<div class="q" style="text-align:center">${html}<div class="row" style="justify-content:center;margin-top:24px"><button class="btn go" id="ok">Finish</button>${extra}</div></div>`; CAT.classList.remove('talk'); $('#body .q').append(CAT); on('ok', home); }
 function session(p) {
   const todo = [...p.r.map(k => ['r', k]), ...p.n.map(k => ['n', k])], planned = new Set(p.n), learnt = [], missed = []; let i = 0;
   frame('Today');
