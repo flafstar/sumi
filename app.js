@@ -131,24 +131,23 @@ function stats() {
   return `<div class="stats">${cell(l.filter(k => S.kan[k].st < 4).length, 'fresh', 'a')}${cell(l.filter(k => S.kan[k].st >= 4).length, 'solid', 'b')}${cell(Object.keys(S.kan).filter(k => S.kan[k].known).length, 'known', '')}</div>`;
 }
 function home() {
-  const p = plan(), any = Object.keys(S.kan).some(learning), wait = dueList().length - p.r.length, due = new Set(dueList());
-  const face = pick(D.filter(d => !due.has(d.k))) || D[0]; // never show a kanji that is about to be tested
+  const p = plan(), any = Object.keys(S.kan).some(learning), wait = dueList().length - p.r.length;
   const [h, sub] = S.pause !== null ? ['Paused', 'Nothing is piling up. Your cards wait exactly where you left them.']
     : p.r.length ? [`${p.r.length} to review`, wait > 0 ? `${wait} more wait for another day because of your daily limit.` : 'Review first, then take a lesson if you feel like it.']
     : ['Nothing to review', any ? nextText() : 'Start with your first lesson.'];
   const main = S.pause !== null ? '<button class="btn go" id="res">Continue studying</button>' : `<div class="duo"><button class="btn go" id="les">Lessons</button><button class="btn ${p.r.length ? 'go' : ''}" id="rev" ${p.r.length ? '' : 'disabled'}>Review${p.r.length ? ' · ' + p.r.length : ''}</button></div>`;
   show(`<div class="top"><span class="logo" lang="ja">墨</span><h1>Sumi</h1><span class="sp"></span><button class="ico" id="set" aria-label="Settings">${I.gear}</button></div>
-  <div class="home"><button class="seal" id="face" aria-label="Open ${face.k}"><svg viewBox="0 0 109 109"></svg></button><div>
-  <h2>${h}</h2><p class="dim">${sub}</p><p class="run">${streak() ? `${streak()} day${streak() > 1 ? 's' : ''} in a row${S.run.d === today() ? ' · today is done' : ' · one lesson or review keeps it'}` : 'One lesson or review starts your streak.'}</p><div class="perch"></div>${stats()}${main}
-  ${!S.tested && !any ? '<button class="btn" id="test" style="width:100%">Skip what you know: quick level test</button>' : ''}
-  <div class="menu"><button id="mine"><i lang="ja" aria-hidden="true">私</i><span>My kanji</span><span>${Object.keys(S.kan).filter(learning).length ? 'what you learned and when it returns' : 'nothing learned yet'}</span></button>
+  <div class="home"><div>
+  <div class="hero"><h2>${h}</h2><p class="dim">${sub}</p><p class="run">${streak() ? `${streak()} day${streak() > 1 ? 's' : ''} in a row${S.run.d === today() ? ' · today is done' : ' · one lesson or review keeps it'}` : 'One lesson or review starts your streak.'}</p>${main}</div><div class="perch"></div>${stats()}
+  <div class="menu nav"><button id="mine"><i lang="ja" aria-hidden="true">私</i><span>My kanji</span><span>${Object.keys(S.kan).filter(learning).length ? 'what you learned and when it returns' : 'nothing learned yet'}</span></button>
   <button id="read" ${any ? '' : 'disabled'}><i lang="ja" aria-hidden="true">読</i><span>Read sentences</span><span>from your words</span></button>
   <button id="look" ${any ? '' : 'disabled'}><i lang="ja" aria-hidden="true">似</i><span>Lookalikes</span><span>tell similar kanji apart</span></button>
   <button id="pile" ${pile().length ? '' : 'disabled'}><i lang="ja" aria-hidden="true">難</i><span>Trouble pile</span><span>${pile().length ? pile().length + ' to drill' : 'empty'}</span></button>
   <button id="all"><i lang="ja" aria-hidden="true">全</i><span>All kanji</span><span>N5 to N1</span></button>
-  ${S.pause === null && any ? '<button id="pau"><i lang="ja" aria-hidden="true">休</i><span>Pause</span><span>freeze all reviews</span></button>' : ''}</div></div></div>`);
-  animate($('#face svg'), face); CAT.el.classList.remove('talk'); $('.perch').append(CAT.next());
-  on('face', () => detail(face.k, home)); on('set', settings); on('les', lessons); on('rev', () => session({ n: [], r: p.r }));
+  ${S.pause === null && any ? '<button id="pau"><i lang="ja" aria-hidden="true">休</i><span>Pause</span><span>freeze all reviews</span></button>' : ''}</div>
+  ${!S.tested && !any ? '<button class="btn" id="test" style="width:100%">Skip what you know: quick level test</button>' : ''}</div></div>`);
+  CAT.el.classList.remove('talk'); $('.perch').append(CAT.next());
+  on('set', settings); on('les', lessons); on('rev', () => session({ n: [], r: p.r }));
   on('res', pauseOff); on('pau', pauseOn); on('test', levelTest); on('read', reading); on('look', lookDrill); on('pile', () => drill(shuf(pile()).slice(0, 12))); on('all', list); on('mine', mine);
 }
 
@@ -189,6 +188,10 @@ function mine() {
 const readings = d => `<div class="rd" lang="ja">${[d.on.length && `<span class="dim sm" lang="en">on</span> ${d.on.map(esc).join('、')}`,
   d.ku.length && `<span class="dim sm" lang="en">kun</span> ${[...new Set(d.ku.map(x => x.replace(/-/g, '')))].slice(0, 5).map(x => esc(x).replace(/\.(.+)/, '<span class="dim">$1</span>')).join('、')}`].filter(Boolean).join('<br>')}</div>`;
 const mean = k => (BY[k]?.m || X[k] || []).slice(0, 2).join(', ');
+function hint(d) {
+  const parts = d.c.length ? `<div class="parts">${d.c.map(([e, n]) => `<span><b lang="ja">${e}</b> <span class="dim">${esc(n)}</span></span>`).join('<span class="dim">+</span>')}<span class="dim">→</span><span>${esc(d.m[0])}</span></div>` : '';
+  return `${parts}<textarea class="note" id="note" maxlength="500" aria-label="Your own memory hint" placeholder="Make up your own picture for ${d.k}">${esc(S.kan[d.k]?.note || '')}</textarea>`;
+}
 function info(d) {
   const parts = d.c.length ? `<div class="parts">${d.c.map(([e, n]) => `<span><b lang="ja">${e}</b> <span class="dim">${esc(n)}</span></span>`).join('<span class="dim">+</span>')}<span class="dim">→</span><span>${esc(d.m[0])}</span></div>${d.ph ? `<p class="sm dim" style="margin-top:8px"><span lang="ja">${d.ph[0]}</span> also gives the sound: <span lang="ja">${d.ph[1]}</span></p>` : ''}` : '<p class="dim">A basic shape. Learn it as one picture.</p>';
   return `<p class="big">${esc(d.m.join(', '))}</p>${readings(d)}
@@ -416,8 +419,8 @@ function learn(ks, planned, done) {
   };
   const card = x => go => {
     const { k, d } = x.l;
-    b.innerHTML = `<div class="q up one"><p class="dim">Memorize this word…</p><div style="margin:auto 0">${wordHtml(x.w, x.i)}${x.first ? `<p class="newk dim">New kanji <b lang="ja">${k}</b> · ${esc(d.m.slice(0, 2).join(', '))}</p><p style="text-align:center"><button class="txt sm" id="kn">I know this kanji</button></p>` : ''}</div><div class="act"><button class="btn go" id="nw">OK</button></div></div>`;
-    scrollTo(0, 0); bindWords(d); say(plain(x.w.f), true); on('nw', go); on('kn', () => skip(k));
+    b.innerHTML = `<div class="q up one"><p class="dim">Memorize this word…</p><div style="margin:auto 0">${wordHtml(x.w, x.i)}${x.first ? `<p class="newk dim">New kanji <b lang="ja">${k}</b> · ${esc(d.m.slice(0, 2).join(', '))}</p><div class="hintbox">${hint(d)}</div><p style="text-align:center"><button class="txt sm" id="kn">I know this kanji</button></p>` : ''}</div><div class="act"><button class="btn go" id="nw">OK</button></div></div>`;
+    scrollTo(0, 0); bindWords(d); if (x.first) bindNote(d); say(plain(x.w.f), true); on('nw', go); on('kn', () => skip(k));
   };
   const write = (x, guide) => go => {
     const { k, d } = x.l;

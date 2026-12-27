@@ -116,6 +116,14 @@ circle.from{fill:#8fe3ad}circle.to{fill:#ff6b6b}
 .les button{width:100%;text-align:left;gap:14px}.les button span:first-of-type{flex:1;min-width:0}.les small{display:block;font:14px var(--ui);color:var(--dim);margin-top:2px}
 .les button:disabled{opacity:.4}.les button.ready{border-color:#fff}
 .run{text-align:center;margin-top:6px;font-weight:600}
+.hintbox{max-width:460px;width:100%;margin:8px auto;text-align:center}.hintbox .parts{justify-content:center}.hintbox .note{min-height:48px}
+/* home: everything on one screen */
+.home .hero{border:1px solid var(--line);border-radius:24px;background:var(--pane);padding:14px 16px 16px;text-align:center}
+.home h2{margin:0}.home .duo{margin-top:12px}.home .duo .btn{min-height:52px}.home .perch{min-height:86px;margin-top:0}.home>div{gap:0}
+.menu.nav{grid-template-columns:1fr 1fr;margin-top:12px}
+.menu.nav button{display:grid;grid-template-columns:44px minmax(0,1fr);grid-template-rows:auto auto;column-gap:12px;row-gap:0;align-content:center;text-align:left;padding:8px 10px}
+.menu.nav button i{grid-row:1/3;align-self:center}.menu.nav button span:last-child{margin:0;line-height:1.3;text-align:left}.menu.nav button{min-height:56px;padding-block:6px}
+@media(max-width:480px){.menu.nav span:last-child{display:none}.menu.nav button i{grid-row:1}}
 .one>p{text-align:center}
 .one .word{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center;gap:14px;border:0}
 .one .word .w{font-size:clamp(48px,9vw,76px);line-height:1.8}
