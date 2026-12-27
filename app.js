@@ -138,7 +138,7 @@ function home() {
   const main = S.pause !== null ? '<button class="btn go" id="res">Continue studying</button>' : `<div class="duo"><button class="btn go" id="les">Lessons</button><button class="btn ${p.r.length ? 'go' : ''}" id="rev" ${p.r.length ? '' : 'disabled'}>Review${p.r.length ? ' · ' + p.r.length : ''}</button></div>`;
   show(`<div class="top"><span class="logo" lang="ja">墨</span><h1>Sumi</h1><span class="sp"></span><button class="ico" id="set" aria-label="Settings">${I.gear}</button></div>
   <div class="home"><div>
-  <div class="hero"><h2>${h}</h2><p class="dim">${sub}</p><p class="run">${streak() ? `${streak()} day${streak() > 1 ? 's' : ''} in a row${S.run.d === today() ? ' · today is done' : ' · one lesson or review keeps it'}` : 'One lesson or review starts your streak.'}</p>${main}</div><div class="perch"></div>${stats()}
+  <div class="perch"></div><div class="hero"><h2>${h}</h2><p class="dim">${sub}</p><p class="run">${streak() ? `${streak()} day${streak() > 1 ? 's' : ''} in a row${S.run.d === today() ? ' · today is done' : ' · one lesson or review keeps it'}` : 'One lesson or review starts your streak.'}</p>${main}</div>${any ? stats() : ''}
   <div class="menu nav"><button id="mine"><i lang="ja" aria-hidden="true">私</i><span>My kanji</span><span>${Object.keys(S.kan).filter(learning).length ? 'what you learned and when it returns' : 'nothing learned yet'}</span></button>
   <button id="read" ${any ? '' : 'disabled'}><i lang="ja" aria-hidden="true">読</i><span>Read sentences</span><span>from your words</span></button>
   <button id="look" ${any ? '' : 'disabled'}><i lang="ja" aria-hidden="true">似</i><span>Lookalikes</span><span>tell similar kanji apart</span></button>
