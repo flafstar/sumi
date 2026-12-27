@@ -38,8 +38,8 @@ const isNew = k => !learning(k) && !S.kan[k]?.known;
 const now = () => S.pause ?? today();
 function day() { const t = today(); if (S.day.d !== t) { S.day = { d: t, n: 0, r: 0 }; save(); } return S.day; }
 const dueList = () => Object.keys(S.kan).filter(k => learning(k) && !S.kan[k].known && S.kan[k].due <= now()).sort((a, b) => S.kan[a].due - S.kan[b].due || S.kan[a].st - S.kan[b].st);
-const inLevels = () => D.filter(d => S.set.lv.includes(d.l)).sort((x, y) => y.l - x.l || Math.ceil(x.st.length / 4) - Math.ceil(y.st.length / 4));
-const newList = () => [...new Set([...S.next, ...inLevels().map(d => d.k)])].filter(isNew);
+const inOrder = () => [...D].sort((x, y) => y.l - x.l || Math.ceil(x.st.length / 4) - Math.ceil(y.st.length / 4));
+const newList = () => [...new Set([...S.next, ...inOrder().map(d => d.k)])].filter(isNew);
 const plan = () => { const d = day(); return S.pause !== null ? { n: [], r: [] } : { n: newList().slice(0, Math.max(0, S.set.per - d.n)), r: dueList().slice(0, Math.max(0, S.set.limit - d.r)) }; };
 const streak = () => S.run.d >= today() - 1 ? S.run.n : 0;
 function tick() { const t = today(); if (S.run.d !== t) { S.run = { d: t, n: streak() + 1 }; save(); } }
@@ -470,14 +470,14 @@ function drill(ks) { // extra practice: does not move the review dates
 }
 function lookDrill() {
   const ks = shuf(D.filter(d => learning(d.k) && d.w.length)).slice(0, 12).map(d => d.k); let i = 0; frame('Lookalikes');
-  const next = () => { prog(i / ks.length); const k = ks[i++]; if (!k) return finish('<p class="big">Good eyes.</p>'); ask(question(k, Math.random() * BY[k].w.length | 0, 'look'), ok => ok ? next() : compare(k)); };
+  const next = () => { prog(i / ks.length); const k = ks[i++]; if (!k) return finish('<p class="big">Good eyes.</p>'); ask(question(k, pick(taught(k)), 'look'), ok => ok ? next() : compare(k)); };
   const compare = k => {
     $('#body').innerHTML = `<div class="q"><p class="big" style="text-align:center">Spot the difference</p><div class="opts" style="margin:24px 0">${[k, ...BY[k].z.slice(0, 3)].map(z => `<div class="opt ${z === k ? 'r' : ''}" style="text-align:center"><div lang="ja" style="font-size:72px;line-height:1.3">${z}</div><span class="dim sm">${esc(mean(z))}</span></div>`).join('')}</div><button class="btn go" id="g">Next</button></div>`; on('g', next);
   };
   next();
 }
 function reading() {
-  const all = shuf(D.filter(d => learning(d.k)).flatMap(d => d.w.flatMap(w => w.s))); let n = 4;
+  const all = shuf(D.filter(d => learning(d.k)).flatMap(d => taught(d.k).flatMap(i => d.w[i].s))); let n = 4;
   show(`<div class="q up"><div id="ss"></div><div class="row" style="margin-top:16px"><button class="btn go" id="mr">Show more</button>${furiBtn()}</div></div>`, 'Read');
   const paint = () => { $('#ss').innerHTML = all.slice(0, n).map(sentHtml).join('') || '<p class="dim">No sentences for your words yet.</p>'; $('#mr').hidden = n >= all.length; };
   paint(); bindFuri(app); on('mr', () => { n += 4; paint(); });
@@ -485,7 +485,7 @@ function reading() {
 
 /* ---------- level test: the study order in groups of about 70 kanji, 4 words each ---------- */
 function levelTest() {
-  const pool = inLevels(), bands = Math.max(1, Math.round(pool.length / 70)), size = Math.ceil(pool.length / bands), known = new Set(); let b = 0, low = 0; frame('Level test');
+  const pool = inOrder(), bands = Math.max(1, Math.round(pool.length / 70)), size = Math.ceil(pool.length / bands), known = new Set(); let b = 0, low = 0; frame('Level test');
   const band = () => {
     if (b >= bands || low >= 2) return end();
     const all = pool.slice(b * size, (b + 1) * size), ks = shuf(all.filter(d => d.w.length)).slice(0, 4), right = []; let i = 0;
@@ -500,8 +500,8 @@ function levelTest() {
   const end = () => {
     prog(1); for (const k of known) if (!isNew(k)) known.delete(k);
     const n = known.size;
-    $('#body').innerHTML = `<div class="q" style="text-align:center"><p class="big">${n ? `Skip ${n} kanji you seem to know?` : 'Start from the beginning'}</p><p class="dim" style="margin-top:8px">${n ? 'When all four words of a group were right, the whole group is skipped. You can bring any kanji back from All kanji.' : 'You can still skip single kanji with “I know this one”.'}</p><div class="row" style="justify-content:center;margin-top:24px"><button class="btn go" id="y">${n ? 'Skip them' : 'Continue'}</button>${n ? '<button class="btn" id="n">Keep all</button>' : ''}</div></div>`;
-    const fin = yes => { if (yes) known.forEach(k => { rec(k).known = 1; }); S.tested = true; save(); home(); };
+    $('#body').innerHTML = `<div class="q" style="text-align:center"><p class="big">${n ? `Skip ${n} kanji you seem to know?` : 'Start from the beginning'}</p><p class="dim" style="margin-top:8px">${n ? 'Where you got all four checks of a group right, the whole group is skipped. You can bring any kanji back from All kanji.' : 'You can still skip single kanji with “I know this one”.'}</p><div class="row" style="justify-content:center;margin-top:24px"><button class="btn go" id="y">${n ? 'Skip them' : 'Continue'}</button>${n ? '<button class="btn" id="n">Keep all</button>' : ''}</div></div>`;
+    const fin = yes => { if (yes) known.forEach(k => { rec(k).known = 1; }); S.tested = true; S.set.tab = [5, 4, 3, 2, 1].find(l => lessonsOf(l).some(x => !lessonDone(x))) || S.set.tab; save(); home(); };
     on('y', () => fin(true)); on('n', () => fin(false));
   };
   band();
@@ -538,22 +538,16 @@ function detail(k, back) {
 function settings() {
   const s = S.set;
   show(`<div class="set">
-  <div><p>Levels to learn</p><p class="dim sm" id="lc" style="margin:4px 0 12px"></p><div class="row">${[5, 4, 3, 2, 1].map(l => `<button class="btn" data-lv="${l}">N${l}</button>`).join('')}</div></div>
   <div><label for="lim"><span>Reviews a day, at most</span><b id="lv">${s.limit}</b></label><input type="range" id="lim" min="5" max="150" step="5" value="${s.limit}"></div>
   <div><p>How often reviews come back</p><div class="row tabs" style="margin-top:8px">${[['often', 'Often'], ['normal', 'Normal'], ['rarely', 'Rarely']].map(([v, t]) => `<button class="btn ${s.pace === v ? 'on' : ''}" data-pace="${v}" aria-pressed="${s.pace === v}">${t}</button>`).join('')}</div><p class="dim sm" style="margin-top:6px">Often is twice as soon, rarely is twice as far apart. It applies from your next answers.</p></div>
   <div><label>Furigana in sentences<input type="checkbox" id="fu" ${s.furi ? 'checked' : ''}></label><label>Say words aloud automatically<input type="checkbox" id="sa" ${s.say ? 'checked' : ''}></label><button class="txt" id="vo" style="padding-left:0">Try the Japanese voice</button></div>
   <div><p>Backup</p><p class="dim sm" style="margin:4px 0 14px">Your progress lives only on this device. Save a file now and then, and restore it if you change devices.</p><div class="row"><button class="btn" id="sv">Save backup file</button><button class="btn" id="rs">Restore from file</button><input type="file" id="fl" accept=".json,application/json" hidden></div></div>
   <div><button class="btn" id="te">Take the level test</button></div>
   <p class="sm dim" style="padding:18px 0">Strokes: KanjiVG by Ulrich Apel (CC BY-SA 3.0). Dictionary: JMdict and KANJIDIC2 by EDRDG (CC BY-SA 4.0). JLPT word lists: open-anki-jlpt-decks, from tanos.co.uk. Sentences: Tanaka Corpus and Tatoeba (CC BY). Readings above sentences are generated and can be wrong now and then.</p></div>`, 'Settings');
-  const levels = () => {
-    app.querySelectorAll('[data-lv]').forEach(b => { const y = s.lv.includes(+b.dataset.lv); b.classList.toggle('on', y); b.setAttribute('aria-pressed', y); });
-    $('#lc').textContent = s.lv.length ? `${inLevels().filter(d => isNew(d.k)).length} kanji still to learn, easier levels first. Kanji you already started keep coming back.` : 'No level chosen: only reviews, no new kanji.';
-  };
-  app.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { const l = +b.dataset.lv; s.lv = [5, 4, 3, 2, 1].filter(x => x === l ? !s.lv.includes(l) : s.lv.includes(x)); save(); levels(); }); levels();
   $('#lim').oninput = e => { s.limit = +e.target.value; $('#lv').textContent = s.limit; save(); };
   $('#fu').onchange = e => { s.furi = e.target.checked; save(); }; $('#sa').onchange = e => { s.say = e.target.checked; save(); };
   app.querySelectorAll('[data-pace]').forEach(b => b.onclick = () => { s.pace = b.dataset.pace; save(); app.querySelectorAll('[data-pace]').forEach(x => { const y = x === b; x.classList.toggle('on', y); x.setAttribute('aria-pressed', y); }); });
-  on('vo', () => say('漢字を勉強しましょう。')); on('te', () => inLevels().length ? levelTest() : toast('Choose at least one level first.')); on('rs', () => $('#fl').click());
+  on('vo', () => say('漢字を勉強しましょう。')); on('te', levelTest); on('rs', () => $('#fl').click());
   on('sv', () => {
     const n = new Date(), z = x => String(x).padStart(2, '0'), u = URL.createObjectURL(new Blob([JSON.stringify(S)], { type: 'application/json' }));
     const a = Object.assign(document.createElement('a'), { href: u, download: `sumi-backup-${n.getFullYear()}-${z(n.getMonth() + 1)}-${z(n.getDate())}.json` });
