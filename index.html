@@ -138,13 +138,38 @@ input[type=checkbox]{width:26px;height:26px;accent-color:var(--seal);flex:none}
 .stage .padbtn,.act,.two .row:has(#wr),#af>.dock{box-shadow:0 22px 0 var(--bg)}
 /* short screens: smaller sheet, words in one row, so nothing hides behind the buttons */
 @media(orientation:landscape) and (max-height:900px){
-  .stage .pad{width:min(100%,calc(100dvh - 370px),56vh);min-width:300px}
+  .stage .pad{width:min(100%,calc(100dvh - 302px));min-width:320px}
   .cue .big{font-size:22px}.cue .rd{font-size:18px;margin-top:2px}.cue .rd br{display:none}.cue .rd br+span{margin-left:18px}
-  .ws{display:flex;justify-content:center;gap:34px;border:0;margin-top:2px}.ws div{border:0;padding:0}.ws .dim{display:none}
+  .ws{display:none}.dots{margin-bottom:2px}
   .stage .msg{min-height:32px;padding:4px 0}
   .stage .padbtn,.act{padding-top:8px}
   .cue>div[lang=ja]{font-size:28px!important;line-height:1.7!important;margin-top:2px!important}
 }
+.dots{display:flex;justify-content:center;flex-wrap:wrap;gap:5px;margin-bottom:6px}
+.dots i{width:9px;height:9px;border-radius:5px;background:var(--line);transition:background .2s,width .2s}
+.dots i.on{background:var(--ok);width:18px}
+.ink.live{stroke:var(--text);stroke-width:5}
+.ink.fade{pointer-events:none;animation:fade .55s ease-out forwards}
+.ink.was{stroke:var(--gold)}.ink.no{stroke:var(--seal)}
+@keyframes fade{from{opacity:.85}to{opacity:0}}
+.ink.pop{animation:pop .3s ease-out}
+@keyframes pop{0%{stroke-width:7;stroke:var(--gold)}100%{stroke-width:4.6}}
+.done{animation:done .45s ease-out}
+@keyframes done{40%{filter:drop-shadow(0 0 5px var(--ok))}}
+.stage>.cue,.stage>#wp .pad,.two>*,.q,.home>*{animation:rise .22s ease-out}
+@keyframes rise{from{opacity:0;translate:0 10px}}
+.after.good,.after.bad{margin-top:12px;padding:12px 16px 0;border-radius:16px 16px 0 0;animation:rise .2s ease-out}
+.after.good{background:var(--okbg)}.after.bad{background:var(--sealbg)}
+.after.good #af,.after .dock{background:inherit!important}
+.verdict{font:700 19px var(--jp);color:var(--ok);margin-bottom:4px}.bad .verdict{color:var(--seal)}
+.opt.r{animation:bounce .35s ease-out}.opt.x{animation:shake .3s}
+@keyframes bounce{40%{scale:1.04}}
+@keyframes shake{25%{translate:-6px 0}75%{translate:6px 0}}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:18px}
+.stats div{border:2px solid var(--line);border-radius:14px;padding:8px 4px;text-align:center;background:var(--pane)}
+.stats b{display:block;font:700 26px/1.2 var(--jp)}.stats span{font-size:13px;color:var(--dim)}
+.stats .a b{color:var(--gold)}.stats .b b{color:var(--ok)}
+.home .btn.go{margin-top:14px}
 @media(max-width:480px){.stage .padbtn .btn{padding:8px 6px}}
 @media(max-width:480px){.opt{font-size:19px;min-height:66px}.opt.en{font-size:16px}.opt.kj{font-size:27px}.padbtn .btn{padding:8px 12px;font-size:15px;min-height:46px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}

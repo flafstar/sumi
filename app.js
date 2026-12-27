@@ -115,6 +115,11 @@ function animate(svg, d) {
 }
 
 /* ---------- home ---------- */
+function stats() {
+  const l = Object.keys(S.kan).filter(k => learning(k) && !S.kan[k].known);
+  const cell = (n, t, c) => `<div class="${c}"><b>${n}</b><span>${t}</span></div>`;
+  return `<div class="stats">${cell(l.filter(k => S.kan[k].st < 4).length, 'fresh', 'a')}${cell(l.filter(k => S.kan[k].st >= 4).length, 'solid', 'b')}${cell(Object.keys(S.kan).filter(k => S.kan[k].known).length, 'known', '')}</div>`;
+}
 function home() {
   const p = plan(), any = Object.keys(S.kan).some(learning), left = p.n.length + p.r.length, wait = dueList().length - p.r.length, due = new Set(dueList());
   const face = BY[p.n[0]] || pick(D.filter(d => !due.has(d.k))) || D[0]; // never show a kanji that is about to be tested
@@ -125,7 +130,7 @@ function home() {
   const main = S.pause !== null ? '<button class="btn go" id="res">Continue studying</button>' : left ? '<button class="btn go" id="go">Start</button>' : newList().length ? '<button class="btn go" id="more">Learn one more</button>' : '';
   show(`<div class="top"><span class="logo" lang="ja">墨</span><h1>Sumi</h1><span class="sp"></span><button class="ico" id="set" aria-label="Settings">${I.gear}</button></div>
   <div class="home"><button class="seal" id="face" aria-label="Open ${face.k}"><svg viewBox="0 0 109 109"></svg></button><div>
-  <h2>${h}</h2><p class="dim">${sub}</p>${main}
+  <h2>${h}</h2><p class="dim">${sub}</p>${stats()}${main}
   ${!S.tested && !any ? '<button class="btn" id="test" style="width:100%">Skip what you know: quick level test</button>' : ''}
   <div class="menu"><button id="read" ${any ? '' : 'disabled'}><span>Read sentences</span><span>from your words</span></button>
   <button id="look" ${any ? '' : 'disabled'}><span>Lookalikes</span><span>tell similar kanji apart</span></button>
@@ -198,17 +203,21 @@ function match(u, refs, at) {
   for (let i = at + 1; i < refs.length; i++) { const f = fit(u, refs[i]); if (f < s && f + .2 < own) { s = f; best = i; } }
   return best > 0 ? best : own < 1 ? at : -1;
 }
+// curve through the midpoints, so a shaky or fast line still looks like a brush
+const smooth = p => { const f = q => q[0].toFixed(2) + ' ' + q[1].toFixed(2); if (p.length < 3) return 'M' + p.map(f).join('L'); let d = 'M' + f(p[0]); for (let i = 1; i < p.length - 1; i++) d += 'Q' + f(p[i]) + ' ' + f([(p[i][0] + p[i + 1][0]) / 2, (p[i][1] + p[i + 1][1]) / 2]); return d + 'L' + f(p[p.length - 1]); };
+function fade(svg, d, cls) { const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', d); p.setAttribute('class', 'ink fade ' + cls); svg.append(p); setTimeout(() => p.remove(), 600); }
 let penSeen = false; // once a stylus is used, fingers and palm are ignored
 function writer(el, d, guide, done) {
   const refs = d.st.map(refOf); let at = 0, miss = 0, slips = 0, helped = 0, live = null, liveType = '', pts = [], over = false;
   el.innerHTML = `<div class="pad write"><svg viewBox="0 0 109 109" aria-label="Writing area for ${esc(d.m[0])}">${GRID}<g data-g="gh">${guide ? strokes(d, 'ghost') : ''}</g><g data-g="hs"></g><g data-g="dn"></g><path data-g="lv" class="ink live" d=""/></svg></div>
-  <div class="msg" data-g="ms" role="status">${guide ? 'Trace it, stroke by stroke.' : 'Write it from memory.'}</div>
+  <div class="msg"><div class="dots" data-g="dt">${d.st.map(() => '<i></i>').join('')}</div><div data-g="ms" role="status">${guide ? 'Trace it, stroke by stroke.' : 'Write it from memory.'}</div></div>
   <div class="padbtn"><button class="btn" data-g="hint">Show next stroke</button><button class="btn" data-g="redo">Start over</button><button class="btn" data-g="mine">I wrote it right</button></div>`;
   const svg = el.querySelector('svg'), g = n => el.querySelector(`[data-g=${n}]`), ms = t => { g('ms').textContent = t; };
+  const dots = () => el.querySelectorAll('[data-g=dt] i').forEach((x, i) => x.classList.toggle('on', i < at));
   const draw = () => { g('dn').innerHTML = d.st.slice(0, at).map(p => `<path class="ink" d="${p}"/>`).join(''); g('hs').innerHTML = ''; };
   const hint = () => { if (at < refs.length) g('hs').innerHTML = `<path class="ink hintst" d="${d.st[at]}"/>`; };
   const end = ok => {
-    over = true; at = refs.length; draw(); g('gh').innerHTML = ''; svg.classList.add('done'); el.querySelector('.padbtn').remove();
+    over = true; at = refs.length; draw(); dots(); g('gh').innerHTML = ''; svg.classList.add('done'); el.querySelector('.padbtn').remove();
     ms(ok ? pick(['Good.', 'Right.', 'Clean.']) : 'Look at it once more. It will come back sooner.'); done(ok);
   };
   const pt = e => { const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse()); return [q.x, q.y]; };
@@ -223,24 +232,24 @@ function writer(el, d, guide, done) {
   svg.onpointermove = e => {
     if (e.pointerId !== live) return;
     const c = e.getCoalescedEvents?.() || []; for (const x of c.length ? c : [e]) pts.push(pt(x));
-    g('lv').setAttribute('d', 'M' + pts.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L'));
+    g('lv').setAttribute('d', smooth(pts));
   };
   svg.oncontextmenu = e => e.preventDefault();
   svg.onpointercancel = e => { if (e.pointerId === live) drop(); };
-  svg.onpointerup = e => { if (e.pointerId !== live) return; pts.push(pt(e)); drop(); const u = resample(pts); if (u.L >= 2) check(u); };
-  function check(u) {
+  svg.onpointerup = e => { if (e.pointerId !== live) return; pts.push(pt(e)); drop(); const u = resample(pts); if (u.L >= 2) check(u, smooth(pts)); };
+  function check(u, mine) {
     const got = match(u, refs, at);
     if (got === at) {
-      at++; miss = 0; draw(); ms(`${at} of ${refs.length}`);
+      at++; miss = 0; draw(); fade(svg, mine, 'was'); g('dn').lastElementChild?.classList.add('pop'); dots(); ms(`${at} of ${refs.length}`);
       if (at === refs.length) end(guide || slips + helped * 2 <= Math.max(1, refs.length * .3));
       return;
     }
-    miss++; slips++;
+    miss++; slips++; fade(svg, mine, 'no'); navigator.vibrate?.(40);
     ms(fit({ p: [...u.p].reverse(), L: u.L }, refs[at]) < 1 ? 'Right line, wrong direction.' : got > 0 ? `That is stroke ${got + 1}. Stroke ${at + 1} comes first.` : 'Not quite. Try that stroke again.');
     if (miss >= 2) { if (!g('hs').innerHTML) helped++; hint(); }
   }
   g('hint').onclick = () => { if (!g('hs').innerHTML) helped++; hint(); };
-  g('redo').onclick = () => { at = miss = 0; draw(); ms('From the first stroke.'); };
+  g('redo').onclick = () => { at = miss = 0; draw(); dots(); ms('From the first stroke.'); };
   g('mine').onclick = () => end(true);
 }
 
@@ -272,9 +281,10 @@ function ask(q, done, test) { // test: no feedback, with an "I don't know" butto
     if (over) return; over = true;
     const ok = !!q.opts[n]?.ok; if (test) return done(ok);
     body.querySelectorAll('.opt').forEach((b, i) => { b.disabled = true; if (q.opts[i].ok) b.classList.add('r'); else if (i === n) b.classList.add('x'); });
-    say(plain(w.f), true);
+    say(plain(w.f), true); if (!ok) navigator.vibrate?.(60);
     const paint = () => {
-      $('#af').innerHTML = `<div class="row" style="flex-wrap:nowrap"><div style="flex:1;min-width:0"><span lang="ja" style="font-size:24px">${ruby(w.f)}</span> <span class="dim">${esc(w.g[0])}</span></div>${sayBtn(w.f)}</div>${s.slice(0, c).map(sentHtml).join('')}${s.length ? `<div class="row">${c < s.length ? '<button class="txt sm" id="mr">One more sentence</button>' : ''}${furiBtn()}</div>` : ''}<div class="dock"><button class="btn go" id="nx">Next</button></div>`;
+      $('#af').className = 'after ' + (ok ? 'good' : 'bad');
+      $('#af').innerHTML = `<p class="verdict">${ok ? '正解 · Correct' : 'Not this one'}</p><div class="row" style="flex-wrap:nowrap"><div style="flex:1;min-width:0"><span lang="ja" style="font-size:24px">${ruby(w.f)}</span> <span class="dim">${esc(w.g[0])}</span></div>${sayBtn(w.f)}</div>${s.slice(0, c).map(sentHtml).join('')}${s.length ? `<div class="row">${c < s.length ? '<button class="txt sm" id="mr">One more sentence</button>' : ''}${furiBtn()}</div>` : ''}<div class="dock"><button class="btn go" id="nx">Next</button></div>`;
       on('nx', () => done(ok)); on('mr', () => { c++; paint(); }); bindFuri($('#af'));
     };
     paint(); $('#nx').focus({ preventScroll: true });
@@ -285,6 +295,7 @@ function ask(q, done, test) { // test: no feedback, with an "I don't know" butto
 
 /* ---------- sessions ---------- */
 function frame(title) { show('<div id="body" style="flex:1;display:flex;flex-direction:column"></div>', title); $('#tr').innerHTML = '<div class="bar"><i id="pr"></i></div>'; }
+let slot = null;
 function prog(x) { const p = $('#pr'); if (p) p.style.transform = `scaleX(${Math.min(1, x)})`; }
 function finish(html, extra = '') { prog(1); $('#body').innerHTML = `<div class="q" style="text-align:center">${html}<div class="row" style="justify-content:center;margin-top:24px"><button class="btn go" id="ok">Finish</button>${extra}</div></div>`; on('ok', home); }
 function session(p) {
@@ -292,7 +303,7 @@ function session(p) {
   frame('Today');
   const next = () => {
     prog(i / todo.length); if (i >= todo.length) return mix();
-    const [t, k] = todo[i++];
+    const [t, k] = todo[i++]; slot = [i - 1, todo.length];
     if (t === 'n') learn(k, planned, x => { if (x) learnt.push(x); next(); });
     else review(k, bad => { if (bad) missed.push(k); grade(k, bad); day().r++; save(); next(); });
   };
@@ -326,7 +337,9 @@ function learn(k, planned, done) {
     qs.splice(1, 0, question(k, order[order.length - 1], 'mean'));
     qs.splice(3, 0, question(k, order[0], 'look'));
     qs.splice(Math.min(4, qs.length), 0, { write: 1 });
+    const total = qs.length;
     const go = () => {
+      if (slot) prog((slot[0] + Math.max(0, 1 - qs.length / total)) / slot[1]);
       const q = qs.shift();
       if (!q) { Object.assign(rec(k), { st: 0, due: today() + STEP[0], lap: 0, miss }); S.next = S.next.filter(x => x !== k); day().n++; save(); return done(k); }
       if (q.write) return write(false, () => { b.innerHTML = ''; go(); });
