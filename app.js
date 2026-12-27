@@ -9,7 +9,7 @@ const shuf = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j
 const today = () => { const d = new Date(Date.now() - 4 * 36e5); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
 
 /* ---------- state ---------- */
-const fresh = () => ({ v: 1, kan: {}, next: [], day: { d: 0, n: 0, r: 0 }, pause: null, tested: false, set: { per: 4, limit: 40, furi: true, say: true, lv: [3, 2, 1] } });
+const fresh = () => ({ v: 1, kan: {}, next: [], day: { d: 0, n: 0, r: 0 }, run: { d: 0, n: 0 }, pause: null, tested: false, set: { per: 4, limit: 40, furi: true, say: true, lv: [3, 2, 1], tab: 5, pace: 'normal' } });
 function clean(o) { // accept only the shape we know (used for saved state and restored backups)
   const f = fresh();
   if (!o || typeof o !== 'object' || o.v !== 1 || !o.kan || typeof o.kan !== 'object') return null;
@@ -23,9 +23,10 @@ function clean(o) { // accept only the shape we know (used for saved state and r
   }
   if (Array.isArray(o.next)) f.next = o.next.filter(k => BY[k]);
   if (o.day) f.day = { d: n(o.day.d, 0, 0, 1e6), n: n(o.day.n, 0, 0, 999), r: n(o.day.r, 0, 0, 9999) };
+  if (o.run) f.run = { d: n(o.run.d, 0, 0, 1e6), n: n(o.run.n, 0, 0, 99999) };
   f.pause = Number.isFinite(o.pause) ? Math.round(o.pause) : null;
   f.tested = !!o.tested;
-  if (o.set) f.set = { per: n(o.set.per, 4, 1, 10), limit: n(o.set.limit, 40, 5, 150), furi: o.set.furi !== false, say: o.set.say !== false, lv: Array.isArray(o.set.lv) ? [5, 4, 3, 2, 1].filter(l => o.set.lv.includes(l)) : f.set.lv };
+  if (o.set) f.set = { per: n(o.set.per, 4, 1, 10), limit: n(o.set.limit, 40, 5, 150), tab: n(o.set.tab, 5, 1, 5), pace: Object.hasOwn(PACE, o.set.pace) ? o.set.pace : 'normal', furi: o.set.furi !== false, say: o.set.say !== false, lv: Array.isArray(o.set.lv) ? [5, 4, 3, 2, 1].filter(l => o.set.lv.includes(l)) : f.set.lv };
   return f;
 }
 function load() { try { return clean(JSON.parse(localStorage.getItem(KEY))) || fresh(); } catch { return fresh(); } }
@@ -37,23 +38,28 @@ const isNew = k => !learning(k) && !S.kan[k]?.known;
 const now = () => S.pause ?? today();
 function day() { const t = today(); if (S.day.d !== t) { S.day = { d: t, n: 0, r: 0 }; save(); } return S.day; }
 const dueList = () => Object.keys(S.kan).filter(k => learning(k) && !S.kan[k].known && S.kan[k].due <= now()).sort((a, b) => S.kan[a].due - S.kan[b].due || S.kan[a].st - S.kan[b].st);
-const inLevels = () => D.filter(d => S.set.lv.includes(d.l));
+const inLevels = () => D.filter(d => S.set.lv.includes(d.l)).sort((x, y) => y.l - x.l || Math.ceil(x.st.length / 4) - Math.ceil(y.st.length / 4));
 const newList = () => [...new Set([...S.next, ...inLevels().map(d => d.k)])].filter(isNew);
 const plan = () => { const d = day(); return S.pause !== null ? { n: [], r: [] } : { n: newList().slice(0, Math.max(0, S.set.per - d.n)), r: dueList().slice(0, Math.max(0, S.set.limit - d.r)) }; };
+const streak = () => S.run.d >= today() - 1 ? S.run.n : 0;
+function tick() { const t = today(); if (S.run.d !== t) { S.run = { d: t, n: streak() + 1 }; save(); } }
 const pile = () => Object.keys(S.kan).filter(k => S.kan[k].pile && !S.kan[k].known);
+const PACE = { often: .5, normal: 1, rarely: 2 }; // how soon reviews come back
+const gapAt = st => Math.max(1, Math.round(STEP[st] * PACE[S.set.pace]));
 function grade(k, bad) { // 0 mistakes: up. 1: same step again. 2+: two steps back
   const c = rec(k);
   if (!bad) c.st = Math.min(STEP.length - 1, c.st + 1);
   else if (bad > 1) { c.st = Math.max(0, c.st - 2); c.lap++; }
   if (c.lap >= 3 && bad) c.pile = 1;
   if (c.pile && c.st >= 4 && !bad) { delete c.pile; c.lap = 0; }
-  const gap = STEP[c.st];
+  const gap = gapAt(c.st);
   c.due = today() + gap + (gap > 7 ? Math.round((Math.random() - .5) * gap * .15) : 0);
 }
 function pauseOn() { S.pause = today(); save(); home(); }
 function pauseOff() {
   const away = Math.max(0, today() - S.pause);
   for (const k in S.kan) if (learning(k)) S.kan[k].due += away;
+  if (S.run.d >= S.pause - 1) S.run.d += away;
   S.pause = null; save(); home();
 }
 
@@ -125,16 +131,15 @@ function stats() {
   return `<div class="stats">${cell(l.filter(k => S.kan[k].st < 4).length, 'fresh', 'a')}${cell(l.filter(k => S.kan[k].st >= 4).length, 'solid', 'b')}${cell(Object.keys(S.kan).filter(k => S.kan[k].known).length, 'known', '')}</div>`;
 }
 function home() {
-  const p = plan(), any = Object.keys(S.kan).some(learning), left = p.n.length + p.r.length, wait = dueList().length - p.r.length, due = new Set(dueList());
-  const face = BY[p.n[0]] || pick(D.filter(d => !due.has(d.k))) || D[0]; // never show a kanji that is about to be tested
-  const count = [p.n.length && `${p.n.length} new kanji`, p.r.length && `${p.r.length} to review`].filter(Boolean).join(', ');
+  const p = plan(), any = Object.keys(S.kan).some(learning), wait = dueList().length - p.r.length, due = new Set(dueList());
+  const face = pick(D.filter(d => !due.has(d.k))) || D[0]; // never show a kanji that is about to be tested
   const [h, sub] = S.pause !== null ? ['Paused', 'Nothing is piling up. Your cards wait exactly where you left them.']
-    : left ? [count, wait > 0 ? `${wait} more wait for another day because of your daily limit.` : 'Short lessons: two new kanji through their words.']
-    : ['Done for today', nextText()];
-  const main = S.pause !== null ? '<button class="btn go" id="res">Continue studying</button>' : left ? '<button class="btn go" id="go">Start</button>' : newList().length ? '<button class="btn go" id="more">Learn one more</button>' : '';
+    : p.r.length ? [`${p.r.length} to review`, wait > 0 ? `${wait} more wait for another day because of your daily limit.` : 'Review first, then take a lesson if you feel like it.']
+    : ['Nothing to review', any ? nextText() : 'Start with your first lesson.'];
+  const main = S.pause !== null ? '<button class="btn go" id="res">Continue studying</button>' : `<div class="duo"><button class="btn go" id="les">Lessons</button><button class="btn ${p.r.length ? 'go' : ''}" id="rev" ${p.r.length ? '' : 'disabled'}>Review${p.r.length ? ' · ' + p.r.length : ''}</button></div>`;
   show(`<div class="top"><span class="logo" lang="ja">墨</span><h1>Sumi</h1><span class="sp"></span><button class="ico" id="set" aria-label="Settings">${I.gear}</button></div>
   <div class="home"><button class="seal" id="face" aria-label="Open ${face.k}"><svg viewBox="0 0 109 109"></svg></button><div>
-  <h2>${h}</h2><p class="dim">${sub}</p><div class="perch"></div>${stats()}${main}
+  <h2>${h}</h2><p class="dim">${sub}</p><p class="run">${streak() ? `${streak()} day${streak() > 1 ? 's' : ''} in a row${S.run.d === today() ? ' · today is done' : ' · one lesson or review keeps it'}` : 'One lesson or review starts your streak.'}</p><div class="perch"></div>${stats()}${main}
   ${!S.tested && !any ? '<button class="btn" id="test" style="width:100%">Skip what you know: quick level test</button>' : ''}
   <div class="menu"><button id="mine"><i lang="ja" aria-hidden="true">私</i><span>My kanji</span><span>${Object.keys(S.kan).filter(learning).length ? 'what you learned and when it returns' : 'nothing learned yet'}</span></button>
   <button id="read" ${any ? '' : 'disabled'}><i lang="ja" aria-hidden="true">読</i><span>Read sentences</span><span>from your words</span></button>
@@ -143,8 +148,25 @@ function home() {
   <button id="all"><i lang="ja" aria-hidden="true">全</i><span>All kanji</span><span>N5 to N1</span></button>
   ${S.pause === null && any ? '<button id="pau"><i lang="ja" aria-hidden="true">休</i><span>Pause</span><span>freeze all reviews</span></button>' : ''}</div></div></div>`);
   animate($('#face svg'), face); CAT.el.classList.remove('talk'); $('.perch').append(CAT.next());
-  on('face', () => detail(face.k, home)); on('set', settings); on('go', () => session(p)); on('more', () => session({ n: newList().slice(0, 1), r: [] }));
+  on('face', () => detail(face.k, home)); on('set', settings); on('les', lessons); on('rev', () => session({ n: [], r: p.r }));
   on('res', pauseOff); on('pau', pauseOn); on('test', levelTest); on('read', reading); on('look', lookDrill); on('pile', () => drill(shuf(pile()).slice(0, 12))); on('all', list); on('mine', mine);
+}
+
+/* ---------- lessons: two kanji each, level by level, taken whenever you like ---------- */
+function lessonsOf(l) {
+  const ks = D.filter(d => d.l === l).sort((x, y) => Math.ceil(x.st.length / 4) - Math.ceil(y.st.length / 4)).map(d => d.k);
+  return ks.flatMap((_, i) => i % 2 ? [] : [ks.slice(i, i + 2)]);
+}
+const lessonDone = ks => !ks.some(isNew);
+const startLesson = ks => session({ r: [], n: ks.filter(isNew) });
+function lessons() {
+  const l = S.set.tab, all = lessonsOf(l), at = all.findIndex(x => !lessonDone(x)), picks = S.next.filter(isNew).slice(0, 2);
+  const row = (ks, i, state) => `<button data-i="${i}" ${state === 'Locked' ? 'disabled' : ''} class="${state === 'Ready' ? 'ready' : ''}"><i lang="ja" aria-hidden="true">${ks[0]}</i><span>${i < 0 ? 'Your picks' : 'Lesson ' + (i + 1)}<small lang="ja">${ks.map(k => k + ' · ' + plain(BY[k].w[S.kan[k]?.w?.[0] ?? bestWord(BY[k], ks)].f)).join('　')}</small></span><span>${state}</span></button>`;
+  show(`<div class="row tabs">${[5, 4, 3, 2, 1].map(n => `<button class="btn ${n === l ? 'on' : ''}" data-t="${n}">N${n}</button>`).join('')}</div>
+  <div class="menu les">${picks.length ? row(picks, -1, 'Ready') : ''}${all.map((ks, i) => row(ks, i, lessonDone(ks) ? 'Done' : i === at ? 'Ready' : 'Locked')).join('')}</div>`, 'Lessons');
+  app.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { S.set.tab = +b.dataset.t; save(); lessons(); });
+  app.querySelectorAll('.les button').forEach(b => b.onclick = () => { const i = +b.dataset.i, ks = i < 0 ? picks : all[i]; if (lessonDone(ks)) detail(ks[0], lessons); else startLesson(ks); });
+  $('.les .ready')?.scrollIntoView({ block: 'center' });
 }
 
 /* ---------- my kanji: what is learned and when each one comes back ---------- */
@@ -156,10 +178,10 @@ function mine() {
   const tile = (k, t) => `<button class="k mk ${S.kan[k].known ? 'known' : S.kan[k].pile ? 'bad' : S.kan[k].st >= 4 ? 'solid' : 'learn'}" data-k="${k}" aria-label="${k}, ${t}"><span lang="ja">${k}</span><small>${t}</small></button>`;
   const group = (title, ks, label) => ks.length ? `<h2 class="sm dim">${title} · ${ks.length}</h2><div class="grid7 wide">${ks.map(k => tile(k, label(k))).join('')}</div>` : '';
   const short = k => { const n = inDays(k); return n <= 0 ? 'today' : n + 'd'; };
-  show(`<p class="dim sm" style="margin-bottom:18px">Each right answer pushes a kanji further away: 1, 2, 4, 8, 16, 35, 75, 150, then 300 days. A few mistakes bring it back sooner. You never have to plan anything: just press Start when the home screen offers it.</p><div id="ml">${
+  show(`<p class="dim sm" style="margin-bottom:18px">Each right answer pushes a kanji further away: ${[...new Set(STEP.map((_, i) => gapAt(i)))].join(', ')} days. A few mistakes bring it back sooner. You never have to plan anything: press Review when the home screen offers it. How often they return is in Settings.</p><div id="ml">${
     group('Today', mineK.filter(k => inDays(k) <= 0), short) + group('Tomorrow', mineK.filter(k => inDays(k) === 1), short) +
     group('This week', mineK.filter(k => inDays(k) > 1 && inDays(k) <= 7), short) + group('Later', mineK.filter(k => inDays(k) > 7), short) +
-    group('Marked as known, never asked', known, () => 'known') || '<p class="dim">Nothing here yet. Press Start on the home screen and your first kanji will appear.</p>'}</div>`, 'My kanji');
+    group('Marked as known, never asked', known, () => 'known') || '<p class="dim">Nothing here yet. Take a lesson and your first kanji will appear.</p>'}</div>`, 'My kanji');
   $('#ml').onclick = e => { const b = e.target.closest('[data-k]'); if (b) detail(b.dataset.k, mine); };
 }
 
@@ -350,12 +372,12 @@ function prog(x) { const p = $('#pr'); if (p) p.style.transform = `scaleX(${Math
 function finish(html, extra = '') { prog(1); $('#body').innerHTML = `<div class="q" style="text-align:center">${html}<div class="row" style="justify-content:center;margin-top:24px"><button class="btn go" id="ok">Finish</button>${extra}</div></div>`; $('#body .q').append(CAT.sit()); on('ok', home); }
 function session(p) {
   const todo = [...p.r.map(k => ['r', k]), ...p.n.flatMap((k, j) => j % 2 ? [] : [['n', p.n.slice(j, j + 2)]])], planned = new Set(p.n), learnt = [], missed = []; let i = 0;
-  frame('Today');
+  frame(p.n.length ? 'Lesson' : 'Review');
   const next = () => {
     prog(i / todo.length); if (i >= todo.length) return mix();
     const [t, k] = todo[i++]; slot = [i - 1, todo.length];
     if (t === 'n') learn(k, planned, x => { learnt.push(...x); i < todo.length && x.length ? rest(x) : next(); });
-    else review(k, bad => { if (bad) missed.push(k); grade(k, bad); day().r++; save(); next(); });
+    else review(k, bad => { if (bad) missed.push(k); grade(k, bad); day().r++; tick(); save(); next(); });
   };
   const rest = x => { // a stop between lessons
     prog(i / todo.length);
@@ -365,10 +387,16 @@ function session(p) {
   const mix = () => { // one last question for each missed review
     const any = (k, types) => question(k, pick(taught(k)), pick(types));
     const qs = [...missed.map(k => any(k, ['read', 'look']))];
-    const go = () => { const q = qs.shift(); if (q) return ask(q, go); finish(`<p class="big">That is all for today.</p>${learnt.length ? `<p lang="ja" style="font-size:52px;margin-top:14px">${learnt.join(' ')}</p>` : ''}`, '<button class="btn" id="rd">Read a few sentences</button>'); on('rd', reading); };
+    const go = () => { const q = qs.shift(); if (q) return ask(q, go); const more = learnt.length && lessonsOf(BY[learnt[0]].l).find(x => !lessonDone(x));
+      finish(`<p class="big">${learnt.length ? 'Lesson done.' : 'Review done.'}</p>${learnt.length ? `<p lang="ja" style="font-size:52px;margin-top:14px">${learnt.join(' ')}</p>` : ''}`, more ? '<button class="btn" id="nx2">Next lesson</button>' : '<button class="btn" id="rd">Read a few sentences</button>'); on('rd', reading); on('nx2', () => startLesson(more)); };
     go();
   };
   next();
+}
+// the word whose other kanji are already familiar
+function bestWord(d, ks) {
+  const cost = w => [...plain(w.f)].filter(c => c !== d.k && KANJI.test(c)).reduce((s, c) => s + (ks.includes(c) || S.kan[c]?.known || learning(c) ? 0 : BY[c]?.l > d.l ? 1 : 3), 0);
+  return d.w.map((_, i) => i).sort((x, y) => cost(d.w[x]) - cost(d.w[y]))[0];
 }
 // how the kanji itself is read inside a word; empty when the reading belongs to the whole word
 const kread = (w, k) => [...w.f.matchAll(/\{([^|{}]+)\|([^{}]+)\}/g)].find(m => m[1] === k)?.[2] || '';
@@ -379,14 +407,11 @@ function trim(q, n) { q.opts = shuf([q.opts.find(o => o.ok), ...q.opts.filter(o 
 // then recall all of them mixed. The kanji is written when its first word arrives, and from memory near the end.
 function learn(ks, planned, done) {
   const b = $('#body');
-  const lanes = ks.map(k => {
-    const d = BY[k], seen = d.w.map(w => kread(w, k));
-    return { k, d, miss: d.w.map(() => 0), order: d.w.map((_, i) => i).sort((x, y) => seen.indexOf(seen[x]) - seen.indexOf(seen[y])).slice(0, 1) };
-  });
+  const lanes = ks.map(k => { const d = BY[k]; return { k, d, miss: d.w.map(() => 0), order: [bestWord(d, ks)] }; });
   const items = n => lanes.filter(l => n < l.order.length).map(l => ({ l, i: l.order[n], w: l.d.w[l.order[n]], first: !n }));
   const skip = k => {
     rec(k).known = 1; save(); toast(`${k} skipped. You can bring it back from All kanji.`);
-    const rest = ks.filter(x => x !== k), r = newList().find(x => !planned.has(x)); if (r) { planned.add(r); rest.push(r); }
+    const rest = ks.filter(x => x !== k);
     rest.length ? learn(rest, planned, done) : done([]);
   };
   const card = x => go => {
@@ -418,8 +443,8 @@ function learn(ks, planned, done) {
   const go = () => {
     prog(count++ / total);
     const step = queue.shift(); if (step) return step(go);
-    for (const l of lanes) { Object.assign(rec(l.k), { st: 0, due: today() + STEP[0], lap: 0, miss: l.miss, w: l.order }); S.next = S.next.filter(x => x !== l.k); day().n++; }
-    save(); done(ks);
+    for (const l of lanes) { Object.assign(rec(l.k), { st: 0, due: today() + gapAt(0), lap: 0, miss: l.miss, w: l.order }); S.next = S.next.filter(x => x !== l.k); day().n++; }
+    tick(); save(); done(ks);
   };
   go();
 }
@@ -510,14 +535,13 @@ function detail(k, back) {
 function settings() {
   const s = S.set;
   show(`<div class="set">
-  <div><label for="per"><span>New kanji a day</span><b id="pv">${s.per}</b></label><input type="range" id="per" min="1" max="10" value="${s.per}"></div>
   <div><p>Levels to learn</p><p class="dim sm" id="lc" style="margin:4px 0 12px"></p><div class="row">${[5, 4, 3, 2, 1].map(l => `<button class="btn" data-lv="${l}">N${l}</button>`).join('')}</div></div>
   <div><label for="lim"><span>Reviews a day, at most</span><b id="lv">${s.limit}</b></label><input type="range" id="lim" min="5" max="150" step="5" value="${s.limit}"></div>
+  <div><p>How often reviews come back</p><div class="row tabs" style="margin-top:8px">${[['often', 'Often'], ['normal', 'Normal'], ['rarely', 'Rarely']].map(([v, t]) => `<button class="btn ${s.pace === v ? 'on' : ''}" data-pace="${v}" aria-pressed="${s.pace === v}">${t}</button>`).join('')}</div><p class="dim sm" style="margin-top:6px">Often is twice as soon, rarely is twice as far apart. It applies from your next answers.</p></div>
   <div><label>Furigana in sentences<input type="checkbox" id="fu" ${s.furi ? 'checked' : ''}></label><label>Say words aloud automatically<input type="checkbox" id="sa" ${s.say ? 'checked' : ''}></label><button class="txt" id="vo" style="padding-left:0">Try the Japanese voice</button></div>
   <div><p>Backup</p><p class="dim sm" style="margin:4px 0 14px">Your progress lives only on this device. Save a file now and then, and restore it if you change devices.</p><div class="row"><button class="btn" id="sv">Save backup file</button><button class="btn" id="rs">Restore from file</button><input type="file" id="fl" accept=".json,application/json" hidden></div></div>
   <div><button class="btn" id="te">Take the level test</button></div>
   <p class="sm dim" style="padding:18px 0">Strokes: KanjiVG by Ulrich Apel (CC BY-SA 3.0). Dictionary: JMdict and KANJIDIC2 by EDRDG (CC BY-SA 4.0). JLPT word lists: open-anki-jlpt-decks, from tanos.co.uk. Sentences: Tanaka Corpus and Tatoeba (CC BY). Readings above sentences are generated and can be wrong now and then.</p></div>`, 'Settings');
-  $('#per').oninput = e => { s.per = +e.target.value; $('#pv').textContent = s.per; save(); };
   const levels = () => {
     app.querySelectorAll('[data-lv]').forEach(b => { const y = s.lv.includes(+b.dataset.lv); b.classList.toggle('on', y); b.setAttribute('aria-pressed', y); });
     $('#lc').textContent = s.lv.length ? `${inLevels().filter(d => isNew(d.k)).length} kanji still to learn, easier levels first. Kanji you already started keep coming back.` : 'No level chosen: only reviews, no new kanji.';
@@ -525,6 +549,7 @@ function settings() {
   app.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { const l = +b.dataset.lv; s.lv = [5, 4, 3, 2, 1].filter(x => x === l ? !s.lv.includes(l) : s.lv.includes(x)); save(); levels(); }); levels();
   $('#lim').oninput = e => { s.limit = +e.target.value; $('#lv').textContent = s.limit; save(); };
   $('#fu').onchange = e => { s.furi = e.target.checked; save(); }; $('#sa').onchange = e => { s.say = e.target.checked; save(); };
+  app.querySelectorAll('[data-pace]').forEach(b => b.onclick = () => { s.pace = b.dataset.pace; save(); app.querySelectorAll('[data-pace]').forEach(x => { const y = x === b; x.classList.toggle('on', y); x.setAttribute('aria-pressed', y); }); });
   on('vo', () => say('漢字を勉強しましょう。')); on('te', () => inLevels().length ? levelTest() : toast('Choose at least one level first.')); on('rs', () => $('#fl').click());
   on('sv', () => {
     const n = new Date(), z = x => String(x).padStart(2, '0'), u = URL.createObjectURL(new Blob([JSON.stringify(S)], { type: 'application/json' }));
