@@ -91,9 +91,13 @@ function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('o
 document.addEventListener('click', e => { const b = e.target.closest('[data-say]'); if (b) say(b.dataset.say); });
 
 /* ---------- screen helpers ---------- */
-let keys = null, leave = null, anim = 0;
+let keys = null, leave = null, anim = 0, unsaved = false;
 document.addEventListener('keydown', e => { if (keys && !/INPUT|TEXTAREA/.test(e.target.tagName)) keys(e); });
-addEventListener('popstate', () => { if (leave) leave(); }); // Android back button
+addEventListener('popstate', () => { // Android back button
+  if (!leave) return;
+  if (unsaved && !confirm('Leave now? This is not saved yet.')) return history.pushState({ inside: 1 }, '');
+  unsaved = false; leave();
+});
 function show(html, title, back) {
   keys = null; anim++; synth?.cancel();
   app.innerHTML = (title === undefined ? '' : `<div class="top"><button class="ico" id="back" aria-label="Back">${I.back}</button><h1>${title}</h1><span class="sp"></span><span id="tr"></span></div>`) + html;
@@ -131,6 +135,7 @@ function stats() {
   return `<div class="stats">${cell(l.filter(k => S.kan[k].st < 4).length, 'fresh', 'a')}${cell(l.filter(k => S.kan[k].st >= 4).length, 'solid', 'b')}${cell(Object.keys(S.kan).filter(k => S.kan[k].known).length, 'known', '')}</div>`;
 }
 function home() {
+  unsaved = false;
   const p = plan(), any = Object.keys(S.kan).some(learning), wait = dueList().length - p.r.length;
   const [h, sub] = S.pause !== null ? ['Paused', 'Nothing is piling up. Your cards wait exactly where you left them.']
     : p.r.length ? [`${p.r.length} to review`, wait > 0 ? `${wait} more wait for another day because of your daily limit.` : 'Review first, then take a lesson if you feel like it.']
@@ -409,13 +414,15 @@ function trim(q, n) { q.opts = shuf([q.opts.find(o => o.ok), ...q.opts.filter(o 
 // A lesson is built around words: meet a word, write or assemble it, read it, understand it,
 // then recall all of them mixed. The kanji is written when its first word arrives, and from memory near the end.
 function learn(ks, planned, done) {
+  unsaved = true;
   const b = $('#body');
   const lanes = ks.map(k => { const d = BY[k]; return { k, d, miss: d.w.map(() => 0), order: [bestWord(d, ks)] }; });
   const items = n => lanes.filter(l => n < l.order.length).map(l => ({ l, i: l.order[n], w: l.d.w[l.order[n]], first: !n }));
   const skip = k => {
     rec(k).known = 1; save(); toast(`${k} skipped. You can bring it back from All kanji.`);
     const rest = ks.filter(x => x !== k);
-    rest.length ? learn(rest, planned, done) : done([]);
+    if (rest.length) return learn(rest, planned, done);
+    unsaved = false; done([]);
   };
   const card = x => go => {
     const { k, d } = x.l;
@@ -447,7 +454,7 @@ function learn(ks, planned, done) {
     prog(count++ / total);
     const step = queue.shift(); if (step) return step(go);
     for (const l of lanes) { Object.assign(rec(l.k), { st: 0, due: today() + gapAt(0), lap: 0, miss: l.miss, w: l.order }); S.next = S.next.filter(x => x !== l.k); day().n++; }
-    tick(); save(); done(ks);
+    unsaved = false; tick(); save(); done(ks);
   };
   go();
 }
@@ -483,24 +490,24 @@ function reading() {
   paint(); bindFuri(app); on('mr', () => { n += 4; paint(); });
 }
 
-/* ---------- level test: the study order in groups of about 70 kanji, 4 words each ---------- */
+/* ---------- level test: the study order in groups of about 30 kanji, 6 words each ---------- */
 function levelTest() {
-  const pool = inOrder(), bands = Math.max(1, Math.round(pool.length / 70)), size = Math.ceil(pool.length / bands), known = new Set(); let b = 0, low = 0; frame('Level test');
+  const pool = inOrder(), bands = Math.max(1, Math.round(pool.length / 30)), size = Math.ceil(pool.length / bands), known = new Set(); let b = 0, low = 0; frame('Level test'); unsaved = true;
   const band = () => {
     if (b >= bands || low >= 2) return end();
-    const all = pool.slice(b * size, (b + 1) * size), ks = shuf(all.filter(d => d.w.length)).slice(0, 4), right = []; let i = 0;
+    const all = pool.slice(b * size, (b + 1) * size), ks = shuf(all.filter(d => d.w.length)).slice(0, 6), right = []; let i = 0;
     const go = () => {
-      prog((b + i / 4) / bands);
+      prog((b + i / ks.length) / bands);
       if (i < ks.length) { const d = ks[i++]; ask(question(d.k, 0, 'read'), ok => { if (ok) right.push(d.k); go(); }, true); return on('st', end); }
-      if (right.length === 4) all.forEach(d => known.add(d.k)); else if (right.length === 3) right.forEach(k => known.add(k));
-      low = right.length < 2 ? low + 1 : 0; b++; band();
+      if (right.length === ks.length) all.forEach(d => known.add(d.k)); else if (right.length === ks.length - 1) right.forEach(k => known.add(k));
+      low = right.length < ks.length / 2 ? low + 1 : 0; b++; band();
     };
     go();
   };
   const end = () => {
-    prog(1); for (const k of known) if (!isNew(k)) known.delete(k);
+    unsaved = false; prog(1); for (const k of known) if (!isNew(k)) known.delete(k);
     const n = known.size;
-    $('#body').innerHTML = `<div class="q" style="text-align:center"><p class="big">${n ? `Skip ${n} kanji you seem to know?` : 'Start from the beginning'}</p><p class="dim" style="margin-top:8px">${n ? 'Where you got all four checks of a group right, the whole group is skipped. You can bring any kanji back from All kanji.' : 'You can still skip single kanji with “I know this one”.'}</p><div class="row" style="justify-content:center;margin-top:24px"><button class="btn go" id="y">${n ? 'Skip them' : 'Continue'}</button>${n ? '<button class="btn" id="n">Keep all</button>' : ''}</div></div>`;
+    $('#body').innerHTML = `<div class="q" style="text-align:center"><p class="big">${n ? `Skip ${n} kanji you seem to know?` : 'Start from the beginning'}</p><p class="dim" style="margin-top:8px">${n ? 'A group of about 30 is skipped whole only when all six of its checks were right. You can bring any kanji back from All kanji.' : 'You can still skip single kanji with “I know this one”.'}</p><div class="row" style="justify-content:center;margin-top:24px"><button class="btn go" id="y">${n ? 'Skip them' : 'Continue'}</button>${n ? '<button class="btn" id="n">Keep all</button>' : ''}</div></div>`;
     const fin = yes => { if (yes) known.forEach(k => { rec(k).known = 1; }); S.tested = true; S.set.tab = [5, 4, 3, 2, 1].find(l => lessonsOf(l).some(x => !lessonDone(x))) || S.set.tab; save(); home(); };
     on('y', () => fin(true)); on('n', () => fin(false));
   };
