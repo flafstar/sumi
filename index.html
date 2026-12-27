@@ -116,10 +116,10 @@ input[type=checkbox]{width:26px;height:26px;accent-color:var(--seal);flex:none}
 .home h2,.home h2+p{text-align:center}
 .two .pad{max-width:min(100%,44vh)}
 .two .msg{padding:6px 0;min-height:44px}
-.two .row:has(#wr),.q.up>#qz,#af>.dock{position:sticky;bottom:0;z-index:2;background:var(--bg);padding:12px 0 4px}
+.two .row:has(#wr),#af>.dock{position:sticky;bottom:0;z-index:2;background:var(--bg);padding:12px 0 4px}
 .two .row:has(#wr){flex-wrap:nowrap}
 .two .row:has(#wr) .btn,#af>.dock .btn{flex:1}
-.q.up>#qz{box-shadow:0 0 0 6px var(--bg)}
+
 .q:has(.ask){justify-content:flex-start}
 .ask{flex:1;display:flex;flex-direction:column;justify-content:center;margin-bottom:18px}
 .after{min-height:210px;display:flex;flex-direction:column}
@@ -191,8 +191,8 @@ body::before{display:block;z-index:30;opacity:.17;mix-blend-mode:overlay;backgro
 .opt.r{background:var(--okbg);border-color:var(--ok);color:var(--ok)}.opt.x{background:var(--sealbg);border-color:var(--seal);color:var(--seal)}
 .pad{border:1px solid rgba(255,255,255,.2);border-radius:28px;background:radial-gradient(circle at 50% 42%,#1d1d1d,#0d0d0d 75%);box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 30px 60px -30px #000,0 0 60px -30px rgba(255,255,255,.3)}
 .grid{opacity:.8}
-.stage .padbtn,.act,.two .row:has(#wr),.q.up>#qz,#af>.dock{background:transparent;box-shadow:none}
-.stage .padbtn,.act,.two .row:has(#wr),.q.up>#qz,#af>.dock{background:linear-gradient(180deg,transparent,rgba(10,10,10,.96) 28%)}
+.stage .padbtn,.act,.two .row:has(#wr),#af>.dock{background:transparent;box-shadow:none}
+.stage .padbtn,.act,.two .row:has(#wr),#af>.dock{background:linear-gradient(180deg,transparent,rgba(10,10,10,.96) 28%)}
 .after.good .dock,.after.bad .dock{background:transparent!important}
 /* home: the kanji sits in an ensō brush ring */
 .seal{position:relative;border:0;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.07),transparent 68%);box-shadow:none;max-width:min(320px,38vh)}

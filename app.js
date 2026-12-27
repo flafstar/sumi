@@ -351,7 +351,7 @@ function learn(k, planned, done) {
     b.innerHTML = `<div class="stage"><div class="cue"><p class="big">${esc(d.m.join(', '))}</p>${readings(d)}<div class="ws">${d.w.slice(0, 3).map(w => `<div><span lang="ja">${guide ? ruby(w.f) : ruby(w.f).replaceAll(k, '〇')}</span><span class="dim sm">${esc(w.g[0])}</span></div>`).join('')}</div></div><div id="wp"></div><div id="nxt" class="act"></div></div>`; scrollTo(0, 0);
     writer($('#wp'), d, guide, () => { $('#nxt').innerHTML = `${guide ? '' : '<button class="btn" id="rw">Write again</button>'}<button class="btn go" id="g">Next</button>`; on('g', then); on('rw', () => write(guide, then)); });
   };
-  const words = () => { b.innerHTML = `<div class="q up"><div class="row"><span lang="ja" style="font-size:54px;line-height:1.2">${k}</span><span class="dim">${esc(d.m[0])}</span></div>${wordsHtml(d)}<button class="btn go" id="qz" style="margin-top:24px">Next</button></div>`; scrollTo(0, 0); bindWords(d); on('qz', quiz); };
+  const words = () => { b.innerHTML = `<div class="q up"><div class="row"><span lang="ja" style="font-size:54px;line-height:1.2">${k}</span><span class="dim">${esc(d.m[0])}</span></div>${wordsHtml(d)}<div class="act"><button class="btn go" id="qz">Next</button></div></div>`; scrollTo(0, 0); bindWords(d); on('qz', quiz); };
   // other questions first, writing from memory only after them, then the rest
   const quiz = () => {
     const order = shuf(d.w.map((_, i) => i)), miss = d.w.map(() => 0), qs = order.map(i => question(k, i, 'read'));

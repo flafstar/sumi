@@ -1,4 +1,4 @@
-const CACHE = 'sumi-v8'; // bump on every change
+const CACHE = 'sumi-v9'; // bump on every change
 const FILES = ['./', './index.html', './cat.js', './app.js', './data.js', './manifest.json', './icon.png', './icon-180.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
