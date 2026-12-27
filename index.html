@@ -104,10 +104,10 @@ input[type=checkbox]{width:26px;height:26px;accent-color:var(--seal);flex:none}
 .cue{order:3;width:100%}
 .cue .big{font-size:26px}
 .cue .sent{text-align:center}
-.ws{margin-top:12px;border-top:1px solid var(--line);text-align:left}
-.ws div{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:4px 2px;border-bottom:1px solid var(--line)}
-.ws [lang=ja]{font-size:23px;line-height:1.9;white-space:nowrap}
-.ws .dim{text-align:right}
+.one>p{text-align:center}
+.one .word{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center;gap:14px;border:0}
+.one .word .w{font-size:clamp(48px,9vw,76px);line-height:1.8}
+.one .word>div:first-child>div+div{font-size:20px}
 .stage .padbtn,.act{order:4;margin-top:auto;width:100%;display:flex;flex-wrap:nowrap;gap:10px;padding:14px 0 4px;position:sticky;bottom:0;background:var(--bg)}
 .stage .padbtn .btn,.act .btn{flex:1}
 .act:empty{display:none}
@@ -140,7 +140,7 @@ input[type=checkbox]{width:26px;height:26px;accent-color:var(--seal);flex:none}
 @media(orientation:landscape) and (max-height:900px){
   .stage .pad{width:min(100%,calc(100dvh - 302px));min-width:320px}
   .cue .big{font-size:22px}.cue .rd{font-size:18px;margin-top:2px}.cue .rd br{display:none}.cue .rd br+span{margin-left:18px}
-  .ws{display:none}.dots{margin-bottom:2px}
+  .dots{margin-bottom:2px}
   .stage .msg{min-height:32px;padding:4px 0}
   .stage .padbtn,.act{padding-top:8px}
   .cue>div[lang=ja]{font-size:28px!important;line-height:1.7!important;margin-top:2px!important}

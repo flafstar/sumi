@@ -129,7 +129,7 @@ function home() {
   const face = BY[p.n[0]] || pick(D.filter(d => !due.has(d.k))) || D[0]; // never show a kanji that is about to be tested
   const count = [p.n.length && `${p.n.length} new kanji`, p.r.length && `${p.r.length} to review`].filter(Boolean).join(', ');
   const [h, sub] = S.pause !== null ? ['Paused', 'Nothing is piling up. Your cards wait exactly where you left them.']
-    : left ? [count, wait > 0 ? `${wait} more wait for another day because of your daily limit.` : 'Write each one, then its words.']
+    : left ? [count, wait > 0 ? `${wait} more wait for another day because of your daily limit.` : 'Write each one, then its words one at a time.']
     : ['Done for today', nextText()];
   const main = S.pause !== null ? '<button class="btn go" id="res">Continue studying</button>' : left ? '<button class="btn go" id="go">Start</button>' : newList().length ? '<button class="btn go" id="more">Learn one more</button>' : '';
   show(`<div class="top"><span class="logo" lang="ja">墨</span><h1>Sumi</h1><span class="sp"></span><button class="ico" id="set" aria-label="Settings">${I.gear}</button></div>
@@ -174,7 +174,8 @@ function info(d) {
   ${d.z.length ? `<div class="sec"><p class="sm dim">Easy to mix up with</p><div class="parts" style="margin-top:4px">${d.z.slice(0, 4).map(z => `<span><b lang="ja">${z}</b> <span class="dim sm">${esc(mean(z))}</span></span>`).join('')}</div></div>` : ''}`;
 }
 function bindNote(d) { const n = $('#note'); if (n) n.oninput = () => { const v = n.value.trim(); if (v) rec(d.k).note = v; else if (S.kan[d.k]) delete S.kan[d.k].note; save(); }; }
-const wordsHtml = d => d.w.map((w, i) => `<div class="word"><div><div class="w" lang="ja">${ruby(w.f)}</div><div>${esc(w.g[0])}</div></div>${sayBtn(w.f)}<div class="ex" data-i="${i}">${w.s.length ? '<button class="txt sm" data-ex>Show a sentence</button>' : ''}</div></div>`).join('');
+const wordHtml = (w, i) => `<div class="word"><div><div class="w" lang="ja">${ruby(w.f)}</div><div>${esc(w.g[0])}</div></div>${sayBtn(w.f)}<div class="ex" data-i="${i}">${w.s.length ? '<button class="txt sm" data-ex>Show a sentence</button>' : ''}</div></div>`;
+const wordsHtml = d => d.w.map(wordHtml).join('');
 function bindWords(d) {
   app.querySelectorAll('.ex').forEach(x => {
     const s = shuf(d.w[x.dataset.i].s); let n = 0;
@@ -340,29 +341,35 @@ function learn(k, planned, done) {
   const d = BY[k], b = $('#body');
   const intro = () => {
     b.innerHTML = `<div class="two"><div><div class="pad"><svg id="an" viewBox="0 0 109 109"></svg></div><div class="msg"><button class="txt" id="ag">Play strokes again</button></div></div><div>${info(d)}<div class="row" style="margin-top:20px"><button class="btn go" id="wr">Write it</button><button class="btn" id="kn">I know this one</button></div></div></div>`;
-    scrollTo(0, 0); animate($('#an'), d); bindNote(d); if (d.w[0]) say(plain(d.w[0].f), true);
-    on('ag', () => animate($('#an'), d)); on('wr', () => write(true, words));
+    scrollTo(0, 0); animate($('#an'), d); bindNote(d);
+    on('ag', () => animate($('#an'), d)); on('wr', () => write(true, lesson));
     on('kn', () => {
       rec(k).known = 1; save(); toast(`${k} skipped. You can bring it back from All kanji.`);
       const r = newList().find(x => !planned.has(x)); if (r) { planned.add(r); learn(r, planned, done); } else done(null);
     });
   };
   const write = (guide, then) => {
-    b.innerHTML = `<div class="stage"><div class="cue"><p class="big">${esc(d.m.join(', '))}</p>${readings(d)}<div class="ws">${d.w.slice(0, 3).map(w => `<div><span lang="ja">${guide ? ruby(w.f) : ruby(w.f).replaceAll(k, '〇')}</span><span class="dim sm">${esc(w.g[0])}</span></div>`).join('')}</div></div><div id="wp"></div><div id="nxt" class="act"></div></div>`; scrollTo(0, 0);
+    b.innerHTML = `<div class="stage"><div class="cue"><p class="big">${esc(d.m.join(', '))}</p>${readings(d)}</div><div id="wp"></div><div id="nxt" class="act"></div></div>`; scrollTo(0, 0);
     writer($('#wp'), d, guide, () => { $('#nxt').innerHTML = `${guide ? '' : '<button class="btn" id="rw">Write again</button>'}<button class="btn go" id="g">Next</button>`; on('g', then); on('rw', () => write(guide, then)); });
   };
-  const words = () => { b.innerHTML = `<div class="q up"><div class="row"><span lang="ja" style="font-size:54px;line-height:1.2">${k}</span><span class="dim">${esc(d.m[0])}</span></div>${wordsHtml(d)}<div class="act"><button class="btn go" id="qz">Next</button></div></div>`; scrollTo(0, 0); bindWords(d); on('qz', quiz); };
-  // other questions first, writing from memory only after them, then the rest
-  const quiz = () => {
-    const order = shuf(d.w.map((_, i) => i)), miss = d.w.map(() => 0), qs = order.map(i => question(k, i, 'read'));
-    qs.splice(1, 0, question(k, order[order.length - 1], 'mean'));
-    qs.splice(3, 0, question(k, order[0], 'look'));
-    qs.splice(Math.min(4, qs.length), 0, { write: 1 });
+  const word = (i, then) => {
+    b.innerHTML = `<div class="q up one"><p class="dim">Word ${i + 1} of ${d.w.length}</p><div style="margin:auto 0">${wordHtml(d.w[i], i)}</div><div class="act"><button class="btn go" id="nw">Next</button></div></div>`; scrollTo(0, 0); bindWords(d); say(plain(d.w[i].f), true); on('nw', then);
+  };
+  // one word at a time: meet it, use it, come back to an earlier one; writing from memory sits in the middle
+  const lesson = () => {
+    const miss = d.w.map(() => 0), qs = [], Q = (i, type) => question(k, i, type);
+    d.w.forEach((_, i) => {
+      qs.push({ card: i }, Q(i, 'read'));
+      if (i) qs.push(Q(i - 1, 'mean'));
+      if (i === 1) qs.push({ write: 1 });
+    });
+    qs.push(Q(0, 'look'), Q(d.w.length - 1, 'mean'));
     const total = qs.length;
     const go = () => {
       if (slot) prog((slot[0] + Math.max(0, 1 - qs.length / total)) / slot[1]);
       const q = qs.shift();
       if (!q) { Object.assign(rec(k), { st: 0, due: today() + STEP[0], lap: 0, miss }); S.next = S.next.filter(x => x !== k); day().n++; save(); return done(k); }
+      if (q.card !== undefined) return word(q.card, go);
       if (q.write) return write(false, () => { b.innerHTML = ''; go(); });
       ask(q, ok => { if (!ok) { miss[q.i]++; if (!q.re) qs.push({ ...question(k, q.i, q.type), re: 1 }); } go(); });
     };
