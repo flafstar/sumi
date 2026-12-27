@@ -215,28 +215,30 @@ body::before{display:block;z-index:30;opacity:.17;mix-blend-mode:overlay;backgro
 .sent mark{color:#fff;border-bottom:2px solid #fff}
 .ink.no,.hintst{stroke:#ff6b6b}.opt.x{border-color:#ff7b7b;color:#ff9a9a}.bad .verdict{color:#ff9a9a}
 .k.bad{border-color:#ff7b7b;color:#ff9a9a}.ink.was{stroke:#999}
-.perch{display:flex;justify-content:flex-end;padding-right:14px;margin-bottom:-3px;height:74px}
+.perch{display:flex;justify-content:flex-end;align-items:flex-end;padding-right:12px;min-height:124px;margin-bottom:-4px}
 .perch+.stats{margin-top:0}
-.cat{position:relative;width:134px;height:74px;align-self:flex-end;z-index:3}
-.cat .pose{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.cat .fur{fill:#d6d6d6}.cat .edge{stroke:#0a0a0a;stroke-width:2.5}
-.cat .pink{fill:#c99a9a}
-.cat .line{fill:none;stroke:#1a1a1a;stroke-width:3;stroke-linecap:round}.cat .thin{stroke-width:1.8;stroke:#555}
-.cat .tail{fill:none;stroke:#bdbdbd;stroke-width:15;stroke-linecap:round}
-.cat .p-sit,.cat.talk .p-sleep,.q .cat .p-sleep{display:none}
-.cat.talk .p-sit,.q .cat .p-sit{display:block}
-.cat .zz text{fill:var(--dim);font:700 15px var(--ui);animation:zz 3s ease-in-out infinite;opacity:0}
-.cat .zz text:nth-child(2){animation-delay:.6s}.cat .zz text:nth-child(3){animation-delay:1.2s}
-.cat .breathe{transform-origin:116px 108px;animation:breathe 3.6s ease-in-out infinite}
-.cat .wave{transform-origin:128px 100px;animation:wag 2.4s ease-in-out infinite alternate}
+.cat{position:relative;width:var(--w);flex:none;z-index:3}
+.cat .view{display:block;position:relative;width:100%;height:calc(var(--w) * var(--h) / 600);clip-path:inset(-20% -30% 0 -30%)}
+.cat .spirit{position:absolute;left:0;width:100%;height:calc(var(--w) * 760 / 600);top:calc(var(--w) * var(--top) / -600);pointer-events:none}
+.spirit canvas{position:absolute;inset:0;width:100%;height:100%;filter:grayscale(1) brightness(1.35) drop-shadow(0 0 8px rgba(255,255,255,.22))}
+.spirit canvas.tail{transform-origin:72% 80%}
+.sit .tail{translate:11% 0;animation:wag 5s ease-in-out infinite alternate}
+.spirit canvas.paws{filter:none;translate:0 -1%}
+.spirit i{position:absolute;top:36%;width:7.5%;aspect-ratio:1;margin-left:-3.75%;border-radius:50%;background:#fff;box-shadow:0 0 8px 3px rgba(255,255,255,.55);animation:blink 3.8s infinite}
+.spirit .whisk{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:rgba(255,255,255,.75);stroke-width:4;stroke-linecap:round}
+.spirit .whisk .nose{fill:rgba(255,255,255,.85);stroke:none}
+.spirit .whisk .lid{stroke:#fff;stroke-width:8}
+.sleep .view{animation:breathe 3.6s ease-in-out infinite;transform-origin:50% 100%}
+.sleep:not(.talk)::after{content:"z z z";position:absolute;right:6px;top:-6px;font:700 14px var(--ui);color:var(--dim);letter-spacing:3px;animation:zz 3s ease-in-out infinite}
 .cat .say{position:absolute;right:0;bottom:104%;width:max-content;max-width:210px;padding:9px 14px;border-radius:16px 16px 4px 16px;background:#fff;color:#0a0a0a;text-align:left;line-height:1.35;opacity:0;translate:0 6px;pointer-events:none;transition:opacity .2s,translate .2s}
 .cat .say b{display:block;font:700 16px var(--jp);white-space:nowrap}.cat .say span{font-size:13px;color:#444}
 .cat.talk .say{opacity:1;translate:0}
-.q .cat{display:block;width:190px;height:105px;margin:22px auto 0;align-self:center}
-@keyframes zz{30%{opacity:1}70%{opacity:0;translate:4px -8px}}
-@keyframes breathe{50%{scale:1.02 1.07}}
-@keyframes wag{from{rotate:-5deg}to{rotate:7deg}}
-@media(prefers-reduced-motion:reduce){.cat *{animation:none!important}.cat .zz text{opacity:.7}}
+.q .cat{margin:22px auto 0;align-self:center}
+@keyframes zz{0%,100%{opacity:.2;translate:0 2px}50%{opacity:1;translate:3px -5px}}
+@keyframes breathe{50%{scale:1.015 1.05}}
+@keyframes wag{from{rotate:-3deg}to{rotate:4deg}}
+@keyframes blink{0%,92%,100%{scale:1}95%{scale:1 .08}}
+@media(prefers-reduced-motion:reduce){.cat,.cat *,.cat::after{animation:none!important}}
 </style>
 </head>
 <body>
