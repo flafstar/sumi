@@ -19,7 +19,7 @@ function clean(o) { // accept only the shape we know (used for saved state and r
     const c = o.kan[k] || {}, r = f.kan[k] = {};
     if (c.known) r.known = 1;
     if (typeof c.note === 'string' && c.note) r.note = c.note.slice(0, 500);
-    if (Number.isFinite(c.st)) Object.assign(r, { st: n(c.st, 0, 0, STEP.length - 1), due: n(c.due, 0, 0, 1e6), lap: n(c.lap, 0, 0, 999), miss: BY[k].w.map((_, i) => n(c.miss?.[i], 0, 0, 99)), ...(c.pile ? { pile: 1 } : {}) });
+    if (Number.isFinite(c.st)) Object.assign(r, { st: n(c.st, 0, 0, STEP.length - 1), due: n(c.due, 0, 0, 1e6), lap: n(c.lap, 0, 0, 999), miss: BY[k].w.map((_, i) => n(c.miss?.[i], 0, 0, 99)), ...(c.pile ? { pile: 1 } : {}), ...(Array.isArray(c.w) && c.w.length && c.w.every(i => BY[k].w[i]) ? { w: c.w.slice(0, 8) } : {}) });
   }
   if (Array.isArray(o.next)) f.next = o.next.filter(k => BY[k]);
   if (o.day) f.day = { d: n(o.day.d, 0, 0, 1e6), n: n(o.day.n, 0, 0, 999), r: n(o.day.r, 0, 0, 9999) };
@@ -232,14 +232,14 @@ let penSeen = false; // once a stylus is used, fingers and palm are ignored
 function writer(el, d, guide, done) {
   const refs = d.st.map(refOf); let at = 0, miss = 0, slips = 0, helped = 0, live = null, liveType = '', pts = [], over = false;
   el.innerHTML = `<div class="pad write"><svg viewBox="0 0 109 109" aria-label="Writing area for ${esc(d.m[0])}">${GRID}<g data-g="gh">${guide ? strokes(d, 'ghost') : ''}</g><g data-g="hs"></g><g data-g="dn"></g><g data-g="sd"></g><path data-g="lv" class="ink live" d=""/></svg></div>
-  <div class="msg"><div class="dots" data-g="dt">${d.st.map(() => '<i></i>').join('')}</div><div data-g="ms" role="status">${guide ? 'Trace it, stroke by stroke.' : 'Write it from memory.'}</div></div>
+  <div class="msg"><div class="dots" data-g="dt">${d.st.map(() => '<i></i>').join('')}</div><div data-g="ms" role="status">${guide === 1 ? 'Follow the outline. Start where you think it starts.' : guide ? 'Trace it: green starts, red ends.' : 'Write it from memory, no hints.'}</div></div>
   <div class="padbtn"><button class="btn" data-g="hint">Show next stroke</button><button class="btn" data-g="undo">Undo</button><button class="btn" data-g="redo">Start over</button><button class="btn" data-g="mine">I wrote it right</button></div>`;
   const svg = el.querySelector('svg'), g = n => el.querySelector(`[data-g=${n}]`), ms = t => { g('ms').textContent = t; };
   const dots = () => el.querySelectorAll('[data-g=dt] i').forEach((x, i) => x.classList.toggle('on', i < at));
-  const draw = () => { g('dn').innerHTML = d.st.slice(0, at).map(p => `<path class="ink" d="${p}"/>`).join(''); g('hs').innerHTML = ''; const r = guide && refs[at]; g('sd').innerHTML = r ? `<circle class="from" cx="${r.p[0][0]}" cy="${r.p[0][1]}" r="2.6"/><circle class="to" cx="${r.p[N - 1][0]}" cy="${r.p[N - 1][1]}" r="2.6"/>` : ''; };
+  const draw = () => { g('dn').innerHTML = d.st.slice(0, at).map(p => `<path class="ink" d="${p}"/>`).join(''); g('hs').innerHTML = ''; const r = guide && guide !== 1 && refs[at]; g('sd').innerHTML = r ? `<circle class="from" cx="${r.p[0][0]}" cy="${r.p[0][1]}" r="2.6"/><circle class="to" cx="${r.p[N - 1][0]}" cy="${r.p[N - 1][1]}" r="2.6"/>` : ''; };
   const hint = () => { if (at < refs.length) g('hs').innerHTML = `<path class="ink hintst" d="${d.st[at]}"/>`; };
   const end = ok => {
-    over = true; at = refs.length; draw(); dots(); g('gh').innerHTML = ''; svg.classList.add('done'); el.querySelector('.padbtn').remove();
+    over = true; at = refs.length; draw(); dots(); g('gh').innerHTML = ''; el.querySelector('.demo')?.remove(); svg.classList.add('done'); el.querySelector('.padbtn').remove();
     ms(ok ? pick(['Good.', 'Right.', 'Clean.']) : 'Look at it once more. It will come back sooner.'); done(ok);
   };
   const pt = e => { const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse()); return [q.x, q.y]; };
@@ -275,6 +275,12 @@ function writer(el, d, guide, done) {
   g('redo').onclick = () => { at = miss = 0; draw(); dots(); ms('From the first stroke.'); };
   g('mine').onclick = () => end(true);
   draw();
+  if (guide === 2) { // watch it once; touching the sheet takes over
+    const demo = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    demo.setAttribute('viewBox', '0 0 109 109'); demo.setAttribute('class', 'demo'); el.querySelector('.pad').append(demo);
+    animate(demo, d); setTimeout(() => demo.remove(), 700 + refs.length * 520);
+    svg.addEventListener('pointerdown', () => demo.remove(), { once: true });
+  }
 }
 
 /* ---------- questions ---------- */
@@ -327,7 +333,8 @@ function ask(q, done, test, quick) { // test: no feedback, with an "I don't know
     if (ok && quick) { const el = body.firstElementChild; return setTimeout(() => el.isConnected && done(true), 900); }
     const paint = () => {
       $('#af').className = 'after ' + (ok ? 'good' : 'bad');
-      $('#af').innerHTML = `<p class="verdict">${ok ? '正解 · Correct' : 'Not this one'}</p><div class="row" style="flex-wrap:nowrap"><div style="flex:1;min-width:0"><span lang="ja" style="font-size:24px">${ruby(w.f)}</span> <span class="dim">${esc(w.g[0])}</span></div>${sayBtn(w.f)}</div>${s.slice(0, c).map(sentHtml).join('')}${s.length ? `<div class="row">${c < s.length ? '<button class="txt sm" id="mr">One more sentence</button>' : ''}${furiBtn()}</div>` : ''}<div class="dock"><button class="btn go" id="nx">Next</button></div>`;
+      $('#af').innerHTML = `<p class="verdict">${ok ? '正解 · Correct' : 'Not this one'}</p><div class="row" style="flex-wrap:nowrap"><div style="flex:1;min-width:0"><span lang="ja" style="font-size:24px">${ruby(w.f)}</span> <span class="dim">${esc(w.g[0])}</span></div>${sayBtn(w.f)}</div>${s.slice(0, c).map(sentHtml).join('')}${s.length ? `<div class="row">${c < s.length ? '<button class="txt sm" id="mr">One more sentence</button>' : ''}${furiBtn()}</div>` : ''}<div class="dock">${ok ? '' : '<button class="btn" id="back">Undo</button>'}<button class="btn go" id="nx">Next</button></div>`;
+      on('back', () => ask(q, done, test, quick));
       on('nx', () => done(ok)); on('mr', () => { c++; paint(); }); bindFuri($('#af'));
     };
     paint(); $('#nx').focus({ preventScroll: true });
@@ -356,7 +363,7 @@ function session(p) {
     scrollTo(0, 0); $('#body .q').append(CAT.sit()); on('nl', next); on('sp', home);
   };
   const mix = () => { // one last question for each missed review
-    const any = (k, types) => question(k, Math.random() * BY[k].w.length | 0, pick(types));
+    const any = (k, types) => question(k, pick(taught(k)), pick(types));
     const qs = [...missed.map(k => any(k, ['read', 'look']))];
     const go = () => { const q = qs.shift(); if (q) return ask(q, go); finish(`<p class="big">That is all for today.</p>${learnt.length ? `<p lang="ja" style="font-size:52px;margin-top:14px">${learnt.join(' ')}</p>` : ''}`, '<button class="btn" id="rd">Read a few sentences</button>'); on('rd', reading); };
     go();
@@ -374,7 +381,7 @@ function learn(ks, planned, done) {
   const b = $('#body');
   const lanes = ks.map(k => {
     const d = BY[k], seen = d.w.map(w => kread(w, k));
-    return { k, d, miss: d.w.map(() => 0), order: d.w.map((_, i) => i).sort((x, y) => seen.indexOf(seen[x]) - seen.indexOf(seen[y])).slice(0, 2) };
+    return { k, d, miss: d.w.map(() => 0), order: d.w.map((_, i) => i).sort((x, y) => seen.indexOf(seen[x]) - seen.indexOf(seen[y])).slice(0, 1) };
   });
   const items = n => lanes.filter(l => n < l.order.length).map(l => ({ l, i: l.order[n], w: l.d.w[l.order[n]], first: !n }));
   const skip = k => {
@@ -404,24 +411,25 @@ function learn(ks, planned, done) {
     go();
   }, false, true);
   const queue = [];
-  for (const P of [items(0), items(1)]) queue.push(...P.map(card), ...P.map(x => x.first ? write(x, true) : quiz(x, 'build')), ...P.flatMap(x => [quiz(x, 'read'), quiz(x, 'mean')]));
-  const all = [...items(0), ...items(1)], A = shuf(all).map(x => quiz(x, 'recall')), B = shuf(all).map(x => quiz(x, 'build')), M = items(0).map(x => write(x, false));
-  queue.push(...A.slice(0, 2), ...M.slice(0, 1), ...A.slice(2), ...B.slice(0, 2), ...M.slice(1), ...B.slice(2));
+  for (const P of [items(0)]) queue.push(...P.map(card), ...P.map(x => x.first ? write(x, 2) : quiz(x, 'build')), ...P.flatMap(x => [quiz(x, 'read'), quiz(x, 'mean')]));
+  const all = items(0), A = shuf(all).map(x => quiz(x, 'recall')), B = shuf(all).map(x => quiz(x, 'build')), M = items(0).map(x => write(x, false)), O = items(0).map(x => write(x, 1));
+  queue.push(...O.slice(0, 1), ...A.slice(0, 1), ...O.slice(1), ...A.slice(1), ...B.slice(0, 1), ...M.slice(0, 1), ...B.slice(1), ...M.slice(1));
   let count = 0, total = queue.length;
   const go = () => {
     prog(count++ / total);
     const step = queue.shift(); if (step) return step(go);
-    for (const l of lanes) { Object.assign(rec(l.k), { st: 0, due: today() + STEP[0], lap: 0, miss: l.miss }); S.next = S.next.filter(x => x !== l.k); day().n++; }
+    for (const l of lanes) { Object.assign(rec(l.k), { st: 0, due: today() + STEP[0], lap: 0, miss: l.miss, w: l.order }); S.next = S.next.filter(x => x !== l.k); day().n++; }
     save(); done(ks);
   };
   go();
 }
+const taught = k => S.kan[k]?.w || BY[k].w.map((_, i) => i); // the words a lesson has actually shown
 function review(k, done) {
   const d = BY[k], c = rec(k), b = $('#body'); let bad = 0;
-  const order = shuf(d.w.map((_, i) => i)).sort((x, y) => c.miss[y] - c.miss[x]), w = d.w[order[0]], s = pick(w.s.filter(x => x[0].includes(k))); // weakest words first
+  const order = shuf([...taught(k)]).sort((x, y) => c.miss[y] - c.miss[x]), w = d.w[order[0]], s = pick(w.s.filter(x => x[0].includes(k))); // weakest words first
   b.innerHTML = `<div class="stage"><div class="cue"><p class="big">${esc(d.m.join(', '))}</p><div lang="ja" style="font-size:36px;line-height:2;margin-top:10px">${ruby(w.f).replaceAll(k, '〇')}</div><p class="dim">${esc(w.g[0])}</p>${s ? `<div class="sent" lang="ja">${ruby(s[0]).replaceAll(k, '〇').replace('&lt;', '<mark>').replace('&gt;', '</mark>')}</div>` : ''}</div><div id="wp"></div><div id="nxt" class="act"></div></div>`; scrollTo(0, 0);
   const quiz = () => {
-    const qs = order.slice(0, 2).map((i, n) => question(k, i, n ? pick(['mean', 'look']) : 'read'));
+    const qs = [question(k, order[0], 'read'), question(k, order[1] ?? order[0], pick(['mean', 'look']))];
     const go = () => { const q = qs.shift(); if (!q) return done(bad); ask(q, ok => { if (!ok) bad++; c.miss[q.i] = Math.max(0, c.miss[q.i] + (ok ? -1 : 2)); go(); }); };
     go();
   };
