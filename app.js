@@ -126,20 +126,37 @@ function home() {
   const count = [p.n.length && `${p.n.length} new kanji`, p.r.length && `${p.r.length} to review`].filter(Boolean).join(', ');
   const [h, sub] = S.pause !== null ? ['Paused', 'Nothing is piling up. Your cards wait exactly where you left them.']
     : left ? [count, wait > 0 ? `${wait} more wait for another day because of your daily limit.` : 'Write each one, then its words.']
-    : ['Done for today', 'Come back tomorrow, or just read a little.'];
+    : ['Done for today', any ? `Next review ${when(Math.min(...Object.keys(S.kan).filter(k => learning(k) && !S.kan[k].known).map(inDays), 1 / 0))}.`.replace('in Infinity days', 'none') : 'Come back tomorrow.'];
   const main = S.pause !== null ? '<button class="btn go" id="res">Continue studying</button>' : left ? '<button class="btn go" id="go">Start</button>' : newList().length ? '<button class="btn go" id="more">Learn one more</button>' : '';
   show(`<div class="top"><span class="logo" lang="ja">墨</span><h1>Sumi</h1><span class="sp"></span><button class="ico" id="set" aria-label="Settings">${I.gear}</button></div>
   <div class="home"><button class="seal" id="face" aria-label="Open ${face.k}"><svg viewBox="0 0 109 109"></svg></button><div>
   <h2>${h}</h2><p class="dim">${sub}</p>${stats()}${main}
   ${!S.tested && !any ? '<button class="btn" id="test" style="width:100%">Skip what you know: quick level test</button>' : ''}
-  <div class="menu"><button id="read" ${any ? '' : 'disabled'}><span>Read sentences</span><span>from your words</span></button>
-  <button id="look" ${any ? '' : 'disabled'}><span>Lookalikes</span><span>tell similar kanji apart</span></button>
-  <button id="pile" ${pile().length ? '' : 'disabled'}><span>Trouble pile</span><span>${pile().length ? pile().length + ' to drill' : 'empty'}</span></button>
-  <button id="all"><span>All kanji</span><span>N5 to N1</span></button>
-  ${S.pause === null && any ? '<button id="pau"><span>Pause</span><span>freeze all reviews</span></button>' : ''}</div></div></div>`);
+  <div class="menu"><button id="mine"><i lang="ja" aria-hidden="true">私</i><span>My kanji</span><span>${Object.keys(S.kan).filter(learning).length ? 'what you learned and when it returns' : 'nothing learned yet'}</span></button>
+  <button id="read" ${any ? '' : 'disabled'}><i lang="ja" aria-hidden="true">読</i><span>Read sentences</span><span>from your words</span></button>
+  <button id="look" ${any ? '' : 'disabled'}><i lang="ja" aria-hidden="true">似</i><span>Lookalikes</span><span>tell similar kanji apart</span></button>
+  <button id="pile" ${pile().length ? '' : 'disabled'}><i lang="ja" aria-hidden="true">難</i><span>Trouble pile</span><span>${pile().length ? pile().length + ' to drill' : 'empty'}</span></button>
+  <button id="all"><i lang="ja" aria-hidden="true">全</i><span>All kanji</span><span>N5 to N1</span></button>
+  ${S.pause === null && any ? '<button id="pau"><i lang="ja" aria-hidden="true">休</i><span>Pause</span><span>freeze all reviews</span></button>' : ''}</div></div></div>`);
   animate($('#face svg'), face);
   on('face', () => detail(face.k, home)); on('set', settings); on('go', () => session(p)); on('more', () => session({ n: newList().slice(0, 1), r: [] }));
-  on('res', pauseOff); on('pau', pauseOn); on('test', levelTest); on('read', reading); on('look', lookDrill); on('pile', () => drill(shuf(pile()).slice(0, 12))); on('all', list);
+  on('res', pauseOff); on('pau', pauseOn); on('test', levelTest); on('read', reading); on('look', lookDrill); on('pile', () => drill(shuf(pile()).slice(0, 12))); on('all', list); on('mine', mine);
+}
+
+/* ---------- my kanji: what is learned and when each one comes back ---------- */
+const inDays = k => Math.max(0, S.kan[k].due - now());
+const when = n => n <= 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`;
+function mine() {
+  const mineK = Object.keys(S.kan).filter(k => learning(k) && !S.kan[k].known).sort((x, y) => S.kan[x].due - S.kan[y].due);
+  const known = Object.keys(S.kan).filter(k => S.kan[k].known);
+  const tile = (k, t) => `<button class="k mk ${S.kan[k].known ? 'known' : S.kan[k].pile ? 'bad' : S.kan[k].st >= 4 ? 'solid' : 'learn'}" data-k="${k}" aria-label="${k}, ${t}"><span lang="ja">${k}</span><small>${t}</small></button>`;
+  const group = (title, ks, label) => ks.length ? `<h2 class="sm dim">${title} · ${ks.length}</h2><div class="grid7 wide">${ks.map(k => tile(k, label(k))).join('')}</div>` : '';
+  const short = k => { const n = inDays(k); return n <= 0 ? 'today' : n + 'd'; };
+  show(`<p class="dim sm" style="margin-bottom:18px">Each right answer pushes a kanji further away: 1, 2, 4, 8, 16, 35, 75, 150, then 300 days. A few mistakes bring it back sooner. You never have to plan anything: just press Start when the home screen offers it.</p><div id="ml">${
+    group('Today', mineK.filter(k => inDays(k) <= 0), short) + group('Tomorrow', mineK.filter(k => inDays(k) === 1), short) +
+    group('This week', mineK.filter(k => inDays(k) > 1 && inDays(k) <= 7), short) + group('Later', mineK.filter(k => inDays(k) > 7), short) +
+    group('Marked as known, never asked', known, () => 'known') || '<p class="dim">Nothing here yet. Press Start on the home screen and your first kanji will appear.</p>'}</div>`, 'My kanji');
+  $('#ml').onclick = e => { const b = e.target.closest('[data-k]'); if (b) detail(b.dataset.k, mine); };
 }
 
 /* ---------- kanji card pieces ---------- */
@@ -418,7 +435,7 @@ function list() {
 }
 function detail(k, back) {
   const d = BY[k], c = S.kan[k] || {}, nx = S.next.includes(k);
-  show(`<div class="two"><div id="lf"><div class="pad"><svg id="an" viewBox="0 0 109 109"></svg></div><div class="msg"><button class="txt" id="ag">Play strokes</button><button class="txt" id="pw">Practise writing</button></div></div><div>${info(d)}<div class="row" style="margin-top:18px">
+  show(`<div class="two"><div id="lf"><div class="pad"><svg id="an" viewBox="0 0 109 109"></svg></div><div class="msg"><button class="txt" id="ag">Play strokes</button><button class="txt" id="pw">Practise writing</button></div></div><div>${learning(k) && !c.known ? `<p class="chip">Next review ${when(inDays(k))}</p>` : ''}${info(d)}<div class="row" style="margin-top:18px">
   ${isNew(k) ? `<button class="btn ${nx ? 'on' : ''}" id="nx">${nx ? 'Next up' : 'Learn it next'}</button>` : ''}<button class="btn ${c.known ? 'on' : ''}" id="kn">${c.known ? 'Known. Bring it back' : 'I know it'}</button>
   ${learning(k) && !c.known ? `<button class="btn ${c.pile ? 'on' : ''}" id="pl">${c.pile ? 'In trouble pile' : 'Add to trouble pile'}</button>` : ''}</div></div></div><div style="margin-top:28px">${wordsHtml(d)}</div>`, `<span lang="ja">${k}</span> <span class="dim sm">N${d.l}</span>`, back);
   animate($('#an'), d); bindNote(d); bindWords(d);

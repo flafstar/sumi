@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Sumi · kanji</title>
-<meta name="theme-color" content="#121110">
+<meta name="theme-color" content="#0a0a0a">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon-180.png">
 <style>
@@ -170,9 +170,51 @@ input[type=checkbox]{width:26px;height:26px;accent-color:var(--seal);flex:none}
 .stats b{display:block;font:700 26px/1.2 var(--jp)}.stats span{font-size:13px;color:var(--dim)}
 .stats .a b{color:var(--gold)}.stats .b b{color:var(--ok)}
 .home .btn.go{margin-top:14px}
+.grid7.wide{grid-template-columns:repeat(auto-fill,minmax(72px,1fr))}
+.mk{aspect-ratio:auto;padding:6px 0 4px;line-height:1.3}.mk small{display:block;font:12px var(--ui);color:var(--dim)}
+.k.solid{border:2px solid var(--ok);color:var(--ok)}
+.chip{display:inline-block;border:2px solid var(--line);border-radius:20px;padding:3px 14px;margin-bottom:10px;color:var(--gold);font-size:15px}
 @media(max-width:480px){.stage .padbtn .btn{padding:8px 6px}}
 @media(max-width:480px){.opt{font-size:19px;min-height:66px}.opt.en{font-size:16px}.opt.kj{font-size:27px}.padbtn .btn{padding:8px 12px;font-size:15px;min-height:46px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* ---- black and white, grain, frosted glass ---- */
+:root{--bg:#0a0a0a;--pane:rgba(255,255,255,.06);--line:rgba(255,255,255,.16);--text:#f7f7f7;--dim:#b4b4b4;--seal:#fff;--onseal:#0a0a0a;--rule:rgba(255,255,255,.22);--ghost:rgba(255,255,255,.18);--press:rgba(255,255,255,.14);--sealbg:rgba(255,92,92,.16);--okbg:rgba(120,220,155,.15);--ok:#8fe3ad;--gold:#fff}
+body{background:radial-gradient(80% 55% at 80% -5%,rgba(255,255,255,.2),transparent 62%),radial-gradient(75% 60% at 0% 75%,rgba(255,255,255,.11),transparent 62%),radial-gradient(60% 40% at 100% 100%,rgba(255,255,255,.07),transparent 70%),#0a0a0a;background-attachment:fixed}
+body::before{display:block;z-index:30;opacity:.17;mix-blend-mode:overlay;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+.top{border-bottom:1px solid var(--line)}
+.logo{background:#fff;color:#0a0a0a;border-radius:11px;box-shadow:none}
+.btn,.opt{border:1px solid var(--line);border-radius:18px;background:linear-gradient(140deg,rgba(255,255,255,.17),rgba(255,255,255,.04) 55%,rgba(255,255,255,.09));-webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 12px 26px -18px #000;font-weight:600}
+.btn:active,button.opt:not(:disabled):active{translate:0;scale:.975;border-bottom-width:1px}
+.btn.go{border:1px solid #fff;color:#0a0a0a;background:linear-gradient(140deg,rgba(255,255,255,.97),rgba(216,216,216,.86));box-shadow:inset 0 1px 0 #fff,0 0 34px -8px rgba(255,255,255,.45);letter-spacing:.06em}
+.btn.on{background:var(--text);color:#0a0a0a}
+.opt.r{background:var(--okbg);border-color:var(--ok);color:var(--ok)}.opt.x{background:var(--sealbg);border-color:var(--seal);color:var(--seal)}
+.pad{border:1px solid rgba(255,255,255,.2);border-radius:28px;background:radial-gradient(circle at 50% 42%,#1d1d1d,#0d0d0d 75%);box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 30px 60px -30px #000,0 0 60px -30px rgba(255,255,255,.3)}
+.grid{opacity:.8}
+.stage .padbtn,.act,.two .row:has(#wr),.q.up>#qz,#af>.dock{background:transparent;box-shadow:none}
+.stage .padbtn,.act,.two .row:has(#wr),.q.up>#qz,#af>.dock{background:linear-gradient(180deg,transparent,rgba(10,10,10,.96) 28%)}
+.after.good .dock,.after.bad .dock{background:transparent!important}
+/* home: the kanji sits in an ensō brush ring */
+.seal{position:relative;border:0;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.07),transparent 68%);box-shadow:none;max-width:min(320px,38vh)}
+.seal::before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 210deg,transparent 0 6%,rgba(255,255,255,.04) 9%,rgba(255,255,255,.6) 55%,#fff 88%,transparent 96%);-webkit-mask:radial-gradient(closest-side,transparent calc(100% - 11px),#000 calc(100% - 9px));mask:radial-gradient(closest-side,transparent calc(100% - 11px),#000 calc(100% - 9px))}
+.seal svg{padding:19%}.seal .grid{display:none}.seal .ink{stroke-width:5}
+.home h2{font-size:34px;background:linear-gradient(180deg,#fff,#bdbdbd);-webkit-background-clip:text;background-clip:text;color:transparent;padding-bottom:2px}
+.stats{gap:0;border:1px solid var(--line);border-radius:20px;background:var(--pane);overflow:hidden}
+.stats div{border:0;border-radius:0;background:none;padding:12px 4px}.stats div+div{border-left:1px solid var(--line)}
+.stats b{font-size:30px}.stats span{letter-spacing:.14em;text-transform:uppercase;font-size:11px}
+.menu{border:0;display:grid;gap:10px;margin-top:16px}
+.menu button{border:1px solid var(--line);border-radius:18px;background:var(--pane);padding:10px 16px 10px 10px;justify-content:flex-start;min-height:64px}
+.menu button i{flex:none;width:44px;height:44px;display:grid;place-items:center;border-radius:13px;font:600 22px var(--jp);color:var(--seal);background:linear-gradient(145deg,rgba(255,255,255,.18),rgba(255,255,255,.04))}
+.menu button span:first-of-type{font:600 18px var(--jp);color:var(--text)}
+.menu button span:last-child{margin-left:auto;font:14px var(--ui);color:var(--dim)}
+.bar{background:rgba(255,255,255,.08)}.bar i{background:linear-gradient(90deg,#8a8a8a,#fff)}
+.dots i.on{background:#fff}
+.k,.note,input[type=search]{border-radius:14px}
+#toast{border-radius:14px}
+.stats,.menu button{-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+.sent mark{color:#fff;border-bottom:2px solid #fff}
+.ink.no,.hintst{stroke:#ff6b6b}.opt.x{border-color:#ff7b7b;color:#ff9a9a}.bad .verdict{color:#ff9a9a}
+.k.bad{border-color:#ff7b7b;color:#ff9a9a}.ink.was{stroke:#999}
 </style>
 </head>
 <body>
