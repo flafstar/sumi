@@ -356,6 +356,8 @@ function session(p) {
 }
 // New kanji go two at a time, a little of each in turn: traced several times before it is asked from memory,
 // and its words arrive one by one, each used straight away.
+// how the kanji itself is read inside a word; empty when the reading belongs to the whole word
+const kread = (w, k) => [...w.f.matchAll(/\{([^|{}]+)\|([^{}]+)\}/g)].find(m => m[1] === k)?.[2] || '';
 function learn(ks, planned, done) {
   const b = $('#body'), learnt = [];
   let turn = 0, count = 0, total = 0;
@@ -371,22 +373,23 @@ function learn(ks, planned, done) {
       queue = []; go();
     });
   };
-  const write = (k, guide, then) => {
+  const write = (k, guide, then, w) => {
     const d = BY[k];
-    b.innerHTML = `<div class="stage"><div class="cue"><p class="big">${esc(d.m.join(', '))}</p>${readings(d)}</div><div id="wp"></div><div id="nxt" class="act"></div></div>`; scrollTo(0, 0);
-    writer($('#wp'), d, guide, () => { $('#nxt').innerHTML = `${guide ? '' : '<button class="btn" id="rw">Write again</button>'}<button class="btn go" id="g">Next</button>`; on('g', then); on('rw', () => write(k, guide, then)); });
+    b.innerHTML = `<div class="stage"><div class="cue">${w ? `<p class="big">${esc(w.g[0])}</p><div lang="ja" style="font-size:36px;line-height:2">${ruby(w.f).replaceAll(k, guide ? k : '〇')}</div>` : `<p class="big">${esc(d.m.join(', '))}</p>${readings(d)}`}</div><div id="wp"></div><div id="nxt" class="act"></div></div>`; scrollTo(0, 0);
+    writer($('#wp'), d, guide, () => { $('#nxt').innerHTML = `${guide ? '' : '<button class="btn" id="rw">Write again</button>'}<button class="btn go" id="g">Next</button>`; on('g', then); on('rw', () => write(k, guide, then, w)); });
   };
-  const word = (k, i, then) => {
-    const d = BY[k];
-    b.innerHTML = `<div class="q up one"><p class="dim">${k} · word ${i + 1} of ${d.w.length}</p><div style="margin:auto 0">${wordHtml(d.w[i], i)}</div><div class="act"><button class="btn go" id="nw">Next</button></div></div>`; scrollTo(0, 0); bindWords(d); say(plain(d.w[i].f), true); on('nw', then);
+  const word = (k, i, n, then) => {
+    const d = BY[k], r = kread(d.w[i], k);
+    b.innerHTML = `<div class="q up one"><p class="dim">${k} · word ${n + 1} of ${d.w.length}${r ? ` · here ${k} is read <b lang="ja">${esc(r)}</b>` : ''}</p><div style="margin:auto 0">${wordHtml(d.w[i], i)}</div><div class="act"><button class="btn go" id="nw">Next</button></div></div>`; scrollTo(0, 0); bindWords(d); say(plain(d.w[i].f), true); on('nw', then);
   };
   const makeLane = k => {
     const d = BY[k], lane = { k, miss: d.w.map(() => 0) };
+    const seen = d.w.map(w => kread(w, k)), order = d.w.map((_, i) => i).sort((x, y) => seen.indexOf(seen[x]) - seen.indexOf(seen[y]));
     const quiz = (i, type, re) => go => ask(question(k, i, type), ok => { if (!ok) { lane.miss[i]++; if (!re) { extra.push(quiz(i, type, true)); total++; } } go(); });
-    const meet = i => go => word(k, i, go), trace = go => write(k, true, go);
-    const c = [[go => intro(lane, go)], [trace], [meet(0), quiz(0, 'read'), quiz(0, 'mean')], [trace]];
-    for (let i = 1; i < d.w.length; i++) c.push([...(i === 2 ? [go => write(k, false, () => { b.innerHTML = ''; go(); })] : []), meet(i), quiz(i, 'read'), quiz(i - 1, i === 1 ? 'build' : 'mean')]);
-    c.push([quiz(0, 'look'), quiz(d.w.length - 1, 'build'), go => {
+    const meet = n => go => word(k, order[n], n, go), trace = go => write(k, true, go), again = go => write(k, true, go, d.w[order[0]]);
+    const c = [[go => intro(lane, go)], [trace], [meet(0), quiz(order[0], 'read'), quiz(order[0], 'mean')], [again]];
+    for (let i = 1; i < d.w.length; i++) c.push([...(i === 2 ? [go => write(k, false, () => { b.innerHTML = ''; go(); }, d.w[order[0]])] : []), meet(i), quiz(order[i], 'read'), quiz(order[i - 1], i === 1 ? 'build' : 'mean')]);
+    c.push([quiz(order[0], 'look'), quiz(order[d.w.length - 1], 'build'), go => {
       Object.assign(rec(k), { st: 0, due: today() + STEP[0], lap: 0, miss: lane.miss }); S.next = S.next.filter(x => x !== k); day().n++; save(); learnt.push(k); go();
     }]);
     lane.chunks = c; return lane;
