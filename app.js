@@ -190,12 +190,12 @@ const readings = d => `<div class="rd" lang="ja">${[d.on.length && `<span class=
 const mean = k => (BY[k]?.m || X[k] || []).slice(0, 2).join(', ');
 function hint(d) {
   const parts = d.c.length ? `<div class="parts">${d.c.map(([e, n]) => `<span><b lang="ja">${e}</b> <span class="dim">${esc(n)}</span></span>`).join('<span class="dim">+</span>')}<span class="dim">→</span><span>${esc(d.m[0])}</span></div>` : '';
-  return `${parts}<textarea class="note" id="note" maxlength="500" aria-label="Your own memory hint" placeholder="Make up your own picture for ${d.k}">${esc(S.kan[d.k]?.note || '')}</textarea>`;
+  return `${parts}${HINTS[d.k] ? `<p class="mn">${esc(HINTS[d.k])}</p>` : ''}<textarea class="note" id="note" maxlength="500" aria-label="Your own memory hint" placeholder="Make up your own picture for ${d.k}">${esc(S.kan[d.k]?.note || '')}</textarea>`;
 }
 function info(d) {
   const parts = d.c.length ? `<div class="parts">${d.c.map(([e, n]) => `<span><b lang="ja">${e}</b> <span class="dim">${esc(n)}</span></span>`).join('<span class="dim">+</span>')}<span class="dim">→</span><span>${esc(d.m[0])}</span></div>${d.ph ? `<p class="sm dim" style="margin-top:8px"><span lang="ja">${d.ph[0]}</span> also gives the sound: <span lang="ja">${d.ph[1]}</span></p>` : ''}` : '<p class="dim">A basic shape. Learn it as one picture.</p>';
   return `<p class="big">${esc(d.m.join(', '))}</p>${readings(d)}
-  <div class="sec">${parts}<textarea class="note" id="note" maxlength="500" aria-label="Your own memory hint" placeholder="Your own picture or story for this kanji">${esc(S.kan[d.k]?.note || '')}</textarea></div>
+  <div class="sec">${parts}${HINTS[d.k] ? `<p class="mn">${esc(HINTS[d.k])}</p>` : ''}<textarea class="note" id="note" maxlength="500" aria-label="Your own memory hint" placeholder="Your own picture or story for this kanji">${esc(S.kan[d.k]?.note || '')}</textarea></div>
   ${d.z.length ? `<div class="sec"><p class="sm dim">Easy to mix up with</p><div class="parts" style="margin-top:4px">${d.z.slice(0, 4).map(z => `<span><b lang="ja">${z}</b> <span class="dim sm">${esc(mean(z))}</span></span>`).join('')}</div></div>` : ''}`;
 }
 function bindNote(d) { const n = $('#note'); if (n) n.oninput = () => { const v = n.value.trim(); if (v) rec(d.k).note = v; else if (S.kan[d.k]) delete S.kan[d.k].note; save(); }; }
