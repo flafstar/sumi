@@ -233,7 +233,7 @@ function writer(el, d, guide, done) {
   const refs = d.st.map(refOf); let at = 0, miss = 0, slips = 0, helped = 0, live = null, liveType = '', pts = [], over = false;
   el.innerHTML = `<div class="pad write"><svg viewBox="0 0 109 109" aria-label="Writing area for ${esc(d.m[0])}">${GRID}<g data-g="gh">${guide ? strokes(d, 'ghost') : ''}</g><g data-g="hs"></g><g data-g="dn"></g><g data-g="sd"></g><path data-g="lv" class="ink live" d=""/></svg></div>
   <div class="msg"><div class="dots" data-g="dt">${d.st.map(() => '<i></i>').join('')}</div><div data-g="ms" role="status">${guide ? 'Trace it, stroke by stroke.' : 'Write it from memory.'}</div></div>
-  <div class="padbtn"><button class="btn" data-g="hint">Show next stroke</button><button class="btn" data-g="redo">Start over</button><button class="btn" data-g="mine">I wrote it right</button></div>`;
+  <div class="padbtn"><button class="btn" data-g="hint">Show next stroke</button><button class="btn" data-g="undo">Undo</button><button class="btn" data-g="redo">Start over</button><button class="btn" data-g="mine">I wrote it right</button></div>`;
   const svg = el.querySelector('svg'), g = n => el.querySelector(`[data-g=${n}]`), ms = t => { g('ms').textContent = t; };
   const dots = () => el.querySelectorAll('[data-g=dt] i').forEach((x, i) => x.classList.toggle('on', i < at));
   const draw = () => { g('dn').innerHTML = d.st.slice(0, at).map(p => `<path class="ink" d="${p}"/>`).join(''); g('hs').innerHTML = ''; const r = guide && refs[at]; g('sd').innerHTML = r ? `<circle class="from" cx="${r.p[0][0]}" cy="${r.p[0][1]}" r="2.6"/><circle class="to" cx="${r.p[N - 1][0]}" cy="${r.p[N - 1][1]}" r="2.6"/>` : ''; };
@@ -271,6 +271,7 @@ function writer(el, d, guide, done) {
     if (miss >= 2) { if (!g('hs').innerHTML) helped++; hint(); }
   }
   g('hint').onclick = () => { if (!g('hs').innerHTML) helped++; hint(); };
+  g('undo').onclick = () => { if (!at) return; at--; miss = 0; draw(); dots(); ms(at ? `${at} of ${refs.length}` : 'From the first stroke.'); };
   g('redo').onclick = () => { at = miss = 0; draw(); dots(); ms('From the first stroke.'); };
   g('mine').onclick = () => end(true);
   draw();
@@ -303,11 +304,12 @@ function question(k, i, type) {
 }
 function ask(q, done, test, quick) { // test: no feedback, with an "I don't know" button
   const w = BY[q.k].w[q.i], body = $('#body'), s = shuf(w.s); let over = false, c = 1;
-  body.innerHTML = `<div class="q"><div class="ask">${q.head}</div><div class="opts ${q.need ? 'tiles' : ''}">${q.opts.map((o, n) => `<button class="opt ${q.need ? 'kj' : q.cls}" lang="${q.lang || 'ja'}" data-n="${n}">${esc(o.t)}</button>`).join('')}</div><div class="after" id="af">${test ? '<div class="row" style="justify-content:center"><button class="btn" id="dk">I don\'t know</button><button class="txt" id="st">End the test here</button></div>' : ''}</div></div>`;
+  body.innerHTML = `<div class="q"><div class="ask">${q.head}</div><div class="opts ${q.need ? 'tiles' : ''}">${q.opts.map((o, n) => `<button class="opt ${q.need ? 'kj' : q.cls}" lang="${q.lang || 'ja'}" data-n="${n}">${esc(o.t)}</button>`).join('')}</div>${q.need ? '<p style="text-align:center;margin-top:14px"><button class="btn" id="un">Undo</button></p>' : ''}<div class="after" id="af">${test ? '<div class="row" style="justify-content:center"><button class="btn" id="dk">I don\'t know</button><button class="txt" id="st">End the test here</button></div>' : ''}</div></div>`;
   scrollTo(0, 0);
   const got = [];
   const slots = () => { let j = 0; $('#slots').textContent = [...q.word].map(c => KANJI.test(c) ? got[j++] || '〇' : c).join(''); };
   if (q.need) slots();
+  on('un', () => { if (!over && got.length) { got.pop(); slots(); } });
   const ans = n => {
     if (over) return;
     let ok = !!q.opts[n]?.ok;
@@ -320,7 +322,7 @@ function ask(q, done, test, quick) { // test: no feedback, with an "I don't know
       if (test) return done(ok);
       body.querySelectorAll('.opt').forEach((b, i) => { b.disabled = true; if (q.opts[i].ok) b.classList.add('r'); else if (i === n) b.classList.add('x'); });
     }
-    over = true;
+    over = true; $('#un')?.parentElement.remove();
     say(plain(w.f), true); if (!ok) navigator.vibrate?.(60);
     if (ok && quick) { const el = body.firstElementChild; return setTimeout(() => el.isConnected && done(true), 900); }
     const paint = () => {
