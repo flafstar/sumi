@@ -129,7 +129,7 @@ function home() {
   const face = BY[p.n[0]] || pick(D.filter(d => !due.has(d.k))) || D[0]; // never show a kanji that is about to be tested
   const count = [p.n.length && `${p.n.length} new kanji`, p.r.length && `${p.r.length} to review`].filter(Boolean).join(', ');
   const [h, sub] = S.pause !== null ? ['Paused', 'Nothing is piling up. Your cards wait exactly where you left them.']
-    : left ? [count, wait > 0 ? `${wait} more wait for another day because of your daily limit.` : 'Two at a time, a little of each.']
+    : left ? [count, wait > 0 ? `${wait} more wait for another day because of your daily limit.` : 'Short lessons: two new kanji through their words.']
     : ['Done for today', nextText()];
   const main = S.pause !== null ? '<button class="btn go" id="res">Continue studying</button>' : left ? '<button class="btn go" id="go">Start</button>' : newList().length ? '<button class="btn go" id="more">Learn one more</button>' : '';
   show(`<div class="top"><span class="logo" lang="ja">墨</span><h1>Sumi</h1><span class="sp"></span><button class="ico" id="set" aria-label="Settings">${I.gear}</button></div>
@@ -231,12 +231,12 @@ function fade(svg, d, cls) { const p = document.createElementNS('http://www.w3.o
 let penSeen = false; // once a stylus is used, fingers and palm are ignored
 function writer(el, d, guide, done) {
   const refs = d.st.map(refOf); let at = 0, miss = 0, slips = 0, helped = 0, live = null, liveType = '', pts = [], over = false;
-  el.innerHTML = `<div class="pad write"><svg viewBox="0 0 109 109" aria-label="Writing area for ${esc(d.m[0])}">${GRID}<g data-g="gh">${guide ? strokes(d, 'ghost') : ''}</g><g data-g="hs"></g><g data-g="dn"></g><path data-g="lv" class="ink live" d=""/></svg></div>
+  el.innerHTML = `<div class="pad write"><svg viewBox="0 0 109 109" aria-label="Writing area for ${esc(d.m[0])}">${GRID}<g data-g="gh">${guide ? strokes(d, 'ghost') : ''}</g><g data-g="hs"></g><g data-g="dn"></g><g data-g="sd"></g><path data-g="lv" class="ink live" d=""/></svg></div>
   <div class="msg"><div class="dots" data-g="dt">${d.st.map(() => '<i></i>').join('')}</div><div data-g="ms" role="status">${guide ? 'Trace it, stroke by stroke.' : 'Write it from memory.'}</div></div>
   <div class="padbtn"><button class="btn" data-g="hint">Show next stroke</button><button class="btn" data-g="redo">Start over</button><button class="btn" data-g="mine">I wrote it right</button></div>`;
   const svg = el.querySelector('svg'), g = n => el.querySelector(`[data-g=${n}]`), ms = t => { g('ms').textContent = t; };
   const dots = () => el.querySelectorAll('[data-g=dt] i').forEach((x, i) => x.classList.toggle('on', i < at));
-  const draw = () => { g('dn').innerHTML = d.st.slice(0, at).map(p => `<path class="ink" d="${p}"/>`).join(''); g('hs').innerHTML = ''; };
+  const draw = () => { g('dn').innerHTML = d.st.slice(0, at).map(p => `<path class="ink" d="${p}"/>`).join(''); g('hs').innerHTML = ''; const r = guide && refs[at]; g('sd').innerHTML = r ? `<circle class="from" cx="${r.p[0][0]}" cy="${r.p[0][1]}" r="2.6"/><circle class="to" cx="${r.p[N - 1][0]}" cy="${r.p[N - 1][1]}" r="2.6"/>` : ''; };
   const hint = () => { if (at < refs.length) g('hs').innerHTML = `<path class="ink hintst" d="${d.st[at]}"/>`; };
   const end = ok => {
     over = true; at = refs.length; draw(); dots(); g('gh').innerHTML = ''; svg.classList.add('done'); el.querySelector('.padbtn').remove();
@@ -273,6 +273,7 @@ function writer(el, d, guide, done) {
   g('hint').onclick = () => { if (!g('hs').innerHTML) helped++; hint(); };
   g('redo').onclick = () => { at = miss = 0; draw(); dots(); ms('From the first stroke.'); };
   g('mine').onclick = () => end(true);
+  draw();
 }
 
 /* ---------- questions ---------- */
@@ -293,14 +294,14 @@ function question(k, i, type) {
     return { ...q, cls: 'en', lang: 'en', head: `<p class="dim">What does it mean?</p><div class="w" lang="ja">${esc(word)}</div>`, opts: shuf(opts) };
   }
   if (type === 'build') { // put the word together from kanji tiles
-    const need = [...word].filter(c => KANJI.test(c)), other = shuf([...new Set([...d.z, ...shuf(D).slice(0, 8).map(x => x.k)])]).filter(c => !word.includes(c));
-    return { ...q, need, word, head: `<p class="dim">Put the word together</p><div class="y" lang="ja">${esc(right)}</div><p>${esc(w.g[0])}</p><div class="w" lang="ja" id="slots"></div>`, opts: shuf([...new Set(need), ...other.slice(0, 6 - new Set(need).size)]).map(t => ({ t })) };
+    const need = [...word].filter(c => KANJI.test(c)), other = shuf([...new Set([...d.z, ...shuf(D).slice(0, 14).map(x => x.k)])]).filter(c => !word.includes(c));
+    return { ...q, need, word, head: `<p class="dim">Put the word together</p><div class="y" lang="ja">${esc(right)}</div><p>${esc(w.g[0])}</p><div class="w" lang="ja" id="slots"></div>`, opts: shuf([...new Set(need), ...other.slice(0, 9 - new Set(need).size)]).map(t => ({ t })) };
   }
   const wrong = d.z.map(z => word.replaceAll(k, z)).filter(t => !REAL.has(t));
   for (const x of shuf(D)) { if (wrong.length > 2) break; const t = word.replaceAll(k, x.k); if (x.k !== k && !REAL.has(t) && !wrong.includes(t)) wrong.push(t); }
   return { ...q, cls: 'kj', lang: 'ja', head: `<p class="dim">Which one is written right?</p><div class="y" lang="ja">${esc(right)}</div><p>${esc(w.g[0])}</p>`, opts: shuf([{ t: word, ok: 1 }, ...shuf(wrong).slice(0, 3).map(t => ({ t }))]) };
 }
-function ask(q, done, test) { // test: no feedback, with an "I don't know" button
+function ask(q, done, test, quick) { // test: no feedback, with an "I don't know" button
   const w = BY[q.k].w[q.i], body = $('#body'), s = shuf(w.s); let over = false, c = 1;
   body.innerHTML = `<div class="q"><div class="ask">${q.head}</div><div class="opts ${q.need ? 'tiles' : ''}">${q.opts.map((o, n) => `<button class="opt ${q.need ? 'kj' : q.cls}" lang="${q.lang || 'ja'}" data-n="${n}">${esc(o.t)}</button>`).join('')}</div><div class="after" id="af">${test ? '<div class="row" style="justify-content:center"><button class="btn" id="dk">I don\'t know</button><button class="txt" id="st">End the test here</button></div>' : ''}</div></div>`;
   scrollTo(0, 0);
@@ -321,6 +322,7 @@ function ask(q, done, test) { // test: no feedback, with an "I don't know" butto
     }
     over = true;
     say(plain(w.f), true); if (!ok) navigator.vibrate?.(60);
+    if (ok && quick) { const el = body.firstElementChild; return setTimeout(() => el.isConnected && done(true), 900); }
     const paint = () => {
       $('#af').className = 'after ' + (ok ? 'good' : 'bad');
       $('#af').innerHTML = `<p class="verdict">${ok ? '正解 · Correct' : 'Not this one'}</p><div class="row" style="flex-wrap:nowrap"><div style="flex:1;min-width:0"><span lang="ja" style="font-size:24px">${ruby(w.f)}</span> <span class="dim">${esc(w.g[0])}</span></div>${sayBtn(w.f)}</div>${s.slice(0, c).map(sentHtml).join('')}${s.length ? `<div class="row">${c < s.length ? '<button class="txt sm" id="mr">One more sentence</button>' : ''}${furiBtn()}</div>` : ''}<div class="dock"><button class="btn go" id="nx">Next</button></div>`;
@@ -359,58 +361,56 @@ function session(p) {
   };
   next();
 }
-// New kanji go two at a time, a little of each in turn: traced several times before it is asked from memory,
-// and its words arrive one by one, each used straight away.
 // how the kanji itself is read inside a word; empty when the reading belongs to the whole word
 const kread = (w, k) => [...w.f.matchAll(/\{([^|{}]+)\|([^{}]+)\}/g)].find(m => m[1] === k)?.[2] || '';
+// the word in kana, with the part that belongs to the kanji marked
+const kanaHi = (w, k) => esc(w.f).replace(/\{([^|{}]+)\|([^{}]+)\}/g, (_, x, r) => x.includes(k) ? `<b>${r}</b>` : r).replace(/&[lg]t;/g, '');
+function trim(q, n) { q.opts = shuf([q.opts.find(o => o.ok), ...q.opts.filter(o => !o.ok).slice(0, n - 1)]); return q; }
+// A lesson is built around words: meet a word, write or assemble it, read it, understand it,
+// then recall all of them mixed. The kanji is written when its first word arrives, and from memory near the end.
 function learn(ks, planned, done) {
-  const b = $('#body'), learnt = [];
-  let turn = 0, count = 0, total = 0;
-  const intro = (lane, then) => {
-    const d = BY[lane.k];
-    b.innerHTML = `<div class="two"><div><div class="pad"><svg id="an" viewBox="0 0 109 109"></svg></div><div class="msg"><button class="txt" id="ag">Play strokes again</button></div></div><div>${info(d)}<div class="row" style="margin-top:20px"><button class="btn go" id="wr">Write it</button><button class="btn" id="kn">I know this one</button></div></div></div>`;
-    scrollTo(0, 0); animate($('#an'), d); bindNote(d);
-    on('ag', () => animate($('#an'), d)); on('wr', () => write(lane.k, true, then));
-    on('kn', () => {
-      rec(lane.k).known = 1; save(); toast(`${lane.k} skipped. You can bring it back from All kanji.`);
-      total -= lane.chunks.flat().length + 1; const at = lanes.indexOf(lane); lanes.splice(at, 1); turn = at;
-      const r = newList().find(x => !planned.has(x)); if (r) { planned.add(r); const l = makeLane(r); lanes.splice(at, 0, l); total += l.chunks.flat().length; }
-      queue = []; go();
-    });
+  const b = $('#body');
+  const lanes = ks.map(k => {
+    const d = BY[k], seen = d.w.map(w => kread(w, k));
+    return { k, d, miss: d.w.map(() => 0), order: d.w.map((_, i) => i).sort((x, y) => seen.indexOf(seen[x]) - seen.indexOf(seen[y])).slice(0, 2) };
+  });
+  const items = n => lanes.filter(l => n < l.order.length).map(l => ({ l, i: l.order[n], w: l.d.w[l.order[n]], first: !n }));
+  const skip = k => {
+    rec(k).known = 1; save(); toast(`${k} skipped. You can bring it back from All kanji.`);
+    const rest = ks.filter(x => x !== k), r = newList().find(x => !planned.has(x)); if (r) { planned.add(r); rest.push(r); }
+    rest.length ? learn(rest, planned, done) : done([]);
   };
-  const write = (k, guide, then, w) => {
-    const d = BY[k];
-    b.innerHTML = `<div class="stage"><div class="cue">${w ? `<p class="big">${esc(w.g[0])}</p><div lang="ja" style="font-size:36px;line-height:2">${ruby(w.f).replaceAll(k, guide ? k : '〇')}</div>` : `<p class="big">${esc(d.m.join(', '))}</p>${readings(d)}`}</div><div id="wp"></div><div id="nxt" class="act"></div></div>`; scrollTo(0, 0);
-    writer($('#wp'), d, guide, () => { $('#nxt').innerHTML = `${guide ? '' : '<button class="btn" id="rw">Write again</button>'}<button class="btn go" id="g">Next</button>`; on('g', then); on('rw', () => write(k, guide, then, w)); });
+  const card = x => go => {
+    const { k, d } = x.l;
+    b.innerHTML = `<div class="q up one"><p class="dim">Memorize this word…</p><div style="margin:auto 0">${wordHtml(x.w, x.i)}${x.first ? `<p class="newk dim">New kanji <b lang="ja">${k}</b> · ${esc(d.m.slice(0, 2).join(', '))}</p><p style="text-align:center"><button class="txt sm" id="kn">I know this kanji</button></p>` : ''}</div><div class="act"><button class="btn go" id="nw">OK</button></div></div>`;
+    scrollTo(0, 0); bindWords(d); say(plain(x.w.f), true); on('nw', go); on('kn', () => skip(k));
   };
-  const word = (k, i, n, then) => {
-    const d = BY[k], r = kread(d.w[i], k);
-    b.innerHTML = `<div class="q up one"><p class="dim">${k} · word ${n + 1} of ${Math.min(2, d.w.length)}${r ? ` · here ${k} is read <b lang="ja">${esc(r)}</b>` : ''}</p><div style="margin:auto 0">${wordHtml(d.w[i], i)}</div><div class="act"><button class="btn go" id="nw">Next</button></div></div>`; scrollTo(0, 0); bindWords(d); say(plain(d.w[i].f), true); on('nw', then);
+  const write = (x, guide) => go => {
+    const { k, d } = x.l;
+    b.innerHTML = `<div class="stage"><div class="cue"><p class="dim sm">Write this word…</p><p class="big">${esc(x.w.g[0])}</p><p class="kana" lang="ja">${kanaHi(x.w, k)}</p></div><div id="wp"></div><div id="nxt" class="act"></div></div>`; scrollTo(0, 0);
+    writer($('#wp'), d, guide, () => { say(plain(x.w.f), true); $('#nxt').innerHTML = `${guide ? '' : '<button class="btn" id="rw">Write again</button>'}<button class="btn go" id="g">OK</button>`; on('g', () => { b.innerHTML = ''; go(); }); on('rw', () => write(x, guide)(go)); });
   };
-  const makeLane = k => {
-    const d = BY[k], lane = { k, miss: d.w.map(() => 0) };
-    const seen = d.w.map(w => kread(w, k)), order = d.w.map((_, i) => i).sort((x, y) => seen.indexOf(seen[x]) - seen.indexOf(seen[y])).slice(0, 2);
-    const quiz = (i, type, re) => go => ask(question(k, i, type), ok => { if (!ok) { lane.miss[i]++; if (!re) { extra.push(quiz(i, type, true)); total++; } } go(); });
-    const meet = n => go => word(k, order[n], n, go), again = go => write(k, true, go, d.w[order[0]]);
-    const c = [[go => intro(lane, go), meet(0), quiz(order[0], 'read')], [quiz(order[0], 'mean'), again]];
-    if (order.length > 1) c.push([meet(1), quiz(order[1], 'read'), quiz(order[0], 'build')]);
-    c.push([go => write(k, false, () => { b.innerHTML = ''; go(); }, d.w[order[0]]), quiz(order[0], 'look'), quiz(order[order.length - 1], 'build'), go => {
-      Object.assign(rec(k), { st: 0, due: today() + STEP[0], lap: 0, miss: lane.miss }); S.next = S.next.filter(x => x !== k); day().n++; save(); learnt.push(k); go();
-    }]);
-    lane.chunks = c; return lane;
+  const make = (x, type) => {
+    const q = question(x.l.k, x.i, type === 'recall' ? 'read' : type);
+    if (type === 'read') trim(q, 2);
+    if (type === 'mean') { trim(q, 2); q.head += `<p class="kana" lang="ja">${kanaHi(x.w, x.l.k)}</p>`; }
+    if (type === 'recall') q.head = `<p class="dim">Which of these is…</p><div class="y">${esc(x.w.g[0])}</div>`;
+    return q;
   };
-  const lanes = ks.map(makeLane), extra = [];
-  total = lanes.flatMap(l => l.chunks.flat()).length;
-  let queue = [];
+  const quiz = (x, type, tries = 0) => go => ask(make(x, type), ok => {
+    if (!ok) { x.l.miss[x.i]++; if (tries < 2) { queue.push(quiz(x, type, tries + 1)); total++; } }
+    go();
+  }, false, true);
+  const queue = [];
+  for (const P of [items(0), items(1)]) queue.push(...P.map(card), ...P.map(x => x.first ? write(x, true) : quiz(x, 'build')), ...P.flatMap(x => [quiz(x, 'read'), quiz(x, 'mean')]));
+  const all = [...items(0), ...items(1)], A = shuf(all).map(x => quiz(x, 'recall')), B = shuf(all).map(x => quiz(x, 'build')), M = items(0).map(x => write(x, false));
+  queue.push(...A.slice(0, 2), ...M.slice(0, 1), ...A.slice(2), ...B.slice(0, 2), ...M.slice(1), ...B.slice(2));
+  let count = 0, total = queue.length;
   const go = () => {
-    if (slot) prog((slot[0] + Math.min(1, count / total)) / slot[1]);
-    if (!queue.length && lanes.length) {
-      const at = turn % lanes.length, lane = lanes[at]; queue = [...lane.chunks.shift()];
-      if (lane.chunks.length) turn = at + 1; else { lanes.splice(at, 1); turn = at; }
-    }
-    if (!queue.length) queue = extra.splice(0, 1);
-    const step = queue.shift(); if (!step) return done(learnt);
-    count++; step(go);
+    prog(count++ / total);
+    const step = queue.shift(); if (step) return step(go);
+    for (const l of lanes) { Object.assign(rec(l.k), { st: 0, due: today() + STEP[0], lap: 0, miss: l.miss }); S.next = S.next.filter(x => x !== l.k); day().n++; }
+    save(); done(ks);
   };
   go();
 }
