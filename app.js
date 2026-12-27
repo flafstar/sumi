@@ -123,7 +123,7 @@ function home() {
     : left ? [count, wait > 0 ? `${wait} more wait for another day because of your daily limit.` : 'Write each one, then its words.']
     : ['Done for today', 'Come back tomorrow, or just read a little.'];
   const main = S.pause !== null ? '<button class="btn go" id="res">Continue studying</button>' : left ? '<button class="btn go" id="go">Start</button>' : newList().length ? '<button class="btn go" id="more">Learn one more</button>' : '';
-  show(`<div class="top"><h1>Sumi</h1><span class="sp"></span><button class="ico" id="set" aria-label="Settings">${I.gear}</button></div>
+  show(`<div class="top"><span class="logo" lang="ja">墨</span><h1>Sumi</h1><span class="sp"></span><button class="ico" id="set" aria-label="Settings">${I.gear}</button></div>
   <div class="home"><button class="seal" id="face" aria-label="Open ${face.k}"><svg viewBox="0 0 109 109"></svg></button><div>
   <h2>${h}</h2><p class="dim">${sub}</p>${main}
   ${!S.tested && !any ? '<button class="btn" id="test" style="width:100%">Skip what you know: quick level test</button>' : ''}
@@ -274,7 +274,7 @@ function ask(q, done, test) { // test: no feedback, with an "I don't know" butto
     body.querySelectorAll('.opt').forEach((b, i) => { b.disabled = true; if (q.opts[i].ok) b.classList.add('r'); else if (i === n) b.classList.add('x'); });
     say(plain(w.f), true);
     const paint = () => {
-      $('#af').innerHTML = `<div class="row" style="flex-wrap:nowrap"><div style="flex:1;min-width:0"><span lang="ja" style="font-size:24px">${ruby(w.f)}</span> <span class="dim">${esc(w.g[0])}</span></div>${sayBtn(w.f)}<button class="btn go" id="nx">Next</button></div>${s.slice(0, c).map(sentHtml).join('')}${s.length ? `<div class="row">${c < s.length ? '<button class="txt sm" id="mr">One more sentence</button>' : ''}${furiBtn()}</div>` : ''}`;
+      $('#af').innerHTML = `<div class="row" style="flex-wrap:nowrap"><div style="flex:1;min-width:0"><span lang="ja" style="font-size:24px">${ruby(w.f)}</span> <span class="dim">${esc(w.g[0])}</span></div>${sayBtn(w.f)}</div>${s.slice(0, c).map(sentHtml).join('')}${s.length ? `<div class="row">${c < s.length ? '<button class="txt sm" id="mr">One more sentence</button>' : ''}${furiBtn()}</div>` : ''}<div class="dock"><button class="btn go" id="nx">Next</button></div>`;
       on('nx', () => done(ok)); on('mr', () => { c++; paint(); }); bindFuri($('#af'));
     };
     paint(); $('#nx').focus({ preventScroll: true });
@@ -309,23 +309,28 @@ function learn(k, planned, done) {
   const intro = () => {
     b.innerHTML = `<div class="two"><div><div class="pad"><svg id="an" viewBox="0 0 109 109"></svg></div><div class="msg"><button class="txt" id="ag">Play strokes again</button></div></div><div>${info(d)}<div class="row" style="margin-top:20px"><button class="btn go" id="wr">Write it</button><button class="btn" id="kn">I know this one</button></div></div></div>`;
     scrollTo(0, 0); animate($('#an'), d); bindNote(d); if (d.w[0]) say(plain(d.w[0].f), true);
-    on('ag', () => animate($('#an'), d)); on('wr', () => write(true));
+    on('ag', () => animate($('#an'), d)); on('wr', () => write(true, words));
     on('kn', () => {
       rec(k).known = 1; save(); toast(`${k} skipped. You can bring it back from All kanji.`);
       const r = newList().find(x => !planned.has(x)); if (r) { planned.add(r); learn(r, planned, done); } else done(null);
     });
   };
-  const write = guide => {
-    b.innerHTML = `<div class="two"><div id="wp"></div><div><p class="big">${esc(d.m.join(', '))}</p>${readings(d)}<div id="nxt" class="row" style="margin-top:24px"></div></div></div>`; scrollTo(0, 0);
-    writer($('#wp'), d, guide, () => { $('#nxt').innerHTML = guide ? '<button class="btn go" id="g">Now from memory</button>' : '<button class="btn go" id="g">See its words</button><button class="btn" id="rw">Write again</button>'; on('g', () => guide ? write(false) : words()); on('rw', () => write(false)); });
+  const write = (guide, then) => {
+    b.innerHTML = `<div class="stage"><div class="cue"><p class="big">${esc(d.m.join(', '))}</p>${readings(d)}<div class="ws">${d.w.slice(0, 3).map(w => `<div><span lang="ja">${guide ? ruby(w.f) : ruby(w.f).replaceAll(k, '〇')}</span><span class="dim sm">${esc(w.g[0])}</span></div>`).join('')}</div></div><div id="wp"></div><div id="nxt" class="act"></div></div>`; scrollTo(0, 0);
+    writer($('#wp'), d, guide, () => { $('#nxt').innerHTML = `${guide ? '' : '<button class="btn" id="rw">Write again</button>'}<button class="btn go" id="g">Next</button>`; on('g', then); on('rw', () => write(guide, then)); });
   };
-  const words = () => { b.innerHTML = `<div class="q up"><div class="row"><span lang="ja" style="font-size:54px;line-height:1.2">${k}</span><span class="dim">${esc(d.m[0])}</span></div>${wordsHtml(d)}<button class="btn go" id="qz" style="margin-top:24px">Quiz me</button></div>`; scrollTo(0, 0); bindWords(d); on('qz', quiz); };
+  const words = () => { b.innerHTML = `<div class="q up"><div class="row"><span lang="ja" style="font-size:54px;line-height:1.2">${k}</span><span class="dim">${esc(d.m[0])}</span></div>${wordsHtml(d)}<button class="btn go" id="qz" style="margin-top:24px">Next</button></div>`; scrollTo(0, 0); bindWords(d); on('qz', quiz); };
+  // other questions first, writing from memory only after them, then the rest
   const quiz = () => {
-    const qs = shuf(d.w.map((_, i) => i)).map(i => question(k, i, 'read')), miss = d.w.map(() => 0);
+    const order = shuf(d.w.map((_, i) => i)), miss = d.w.map(() => 0), qs = order.map(i => question(k, i, 'read'));
+    qs.splice(1, 0, question(k, order[order.length - 1], 'mean'));
+    qs.splice(3, 0, question(k, order[0], 'look'));
+    qs.splice(Math.min(4, qs.length), 0, { write: 1 });
     const go = () => {
       const q = qs.shift();
       if (!q) { Object.assign(rec(k), { st: 0, due: today() + STEP[0], lap: 0, miss }); S.next = S.next.filter(x => x !== k); day().n++; save(); return done(k); }
-      ask(q, ok => { if (!ok) { miss[q.i]++; if (!q.re) qs.push({ ...question(k, q.i, 'read'), re: 1 }); } go(); });
+      if (q.write) return write(false, () => { b.innerHTML = ''; go(); });
+      ask(q, ok => { if (!ok) { miss[q.i]++; if (!q.re) qs.push({ ...question(k, q.i, q.type), re: 1 }); } go(); });
     };
     go();
   };
@@ -334,13 +339,13 @@ function learn(k, planned, done) {
 function review(k, done) {
   const d = BY[k], c = rec(k), b = $('#body'); let bad = 0;
   const order = shuf(d.w.map((_, i) => i)).sort((x, y) => c.miss[y] - c.miss[x]), w = d.w[order[0]], s = pick(w.s.filter(x => x[0].includes(k))); // weakest words first
-  b.innerHTML = `<div class="two"><div id="wp"></div><div><p class="big">${esc(d.m.join(', '))}</p><div lang="ja" style="font-size:36px;line-height:2;margin-top:10px">${ruby(w.f).replaceAll(k, '〇')}</div><p class="dim">${esc(w.g[0])}</p>${s ? `<div class="sent" lang="ja">${ruby(s[0]).replaceAll(k, '〇').replace('&lt;', '<mark>').replace('&gt;', '</mark>')}</div>` : ''}<div id="nxt" style="margin-top:24px"></div></div></div>`; scrollTo(0, 0);
+  b.innerHTML = `<div class="stage"><div class="cue"><p class="big">${esc(d.m.join(', '))}</p><div lang="ja" style="font-size:36px;line-height:2;margin-top:10px">${ruby(w.f).replaceAll(k, '〇')}</div><p class="dim">${esc(w.g[0])}</p>${s ? `<div class="sent" lang="ja">${ruby(s[0]).replaceAll(k, '〇').replace('&lt;', '<mark>').replace('&gt;', '</mark>')}</div>` : ''}</div><div id="wp"></div><div id="nxt" class="act"></div></div>`; scrollTo(0, 0);
   const quiz = () => {
     const qs = order.slice(0, 2).map((i, n) => question(k, i, n ? pick(['mean', 'look']) : 'read'));
     const go = () => { const q = qs.shift(); if (!q) return done(bad); ask(q, ok => { if (!ok) bad++; c.miss[q.i] = Math.max(0, c.miss[q.i] + (ok ? -1 : 2)); go(); }); };
     go();
   };
-  writer($('#wp'), d, false, ok => { if (!ok) bad++; $('#nxt').innerHTML = `${readings(d)}<button class="btn go" id="g" style="margin-top:20px">Next</button>`; on('g', quiz); });
+  writer($('#wp'), d, false, ok => { if (!ok) bad++; $('#nxt').innerHTML = `${readings(d)}<button class="btn go" id="g">Next</button>`; on('g', quiz); });
 }
 function drill(ks) { // extra practice: does not move the review dates
   let i = 0; frame('Trouble pile');
@@ -409,7 +414,7 @@ function detail(k, back) {
   on('nx', () => { S.next = nx ? S.next.filter(x => x !== k) : [k, ...S.next]; re(); });
   on('kn', () => { const r = rec(k); if (r.known) delete r.known; else r.known = 1; re(); });
   on('pl', () => { const r = rec(k); if (r.pile) { delete r.pile; r.lap = 0; } else r.pile = 1; re(); });
-  const practise = () => { $('#lf').innerHTML = '<div id="wp"></div><div class="msg" id="wa"></div>'; writer($('#wp'), d, false, () => { $('#wa').innerHTML = '<button class="btn" id="ga">Write again</button>'; on('ga', practise); }); };
+  const practise = () => { show(`<div class="stage"><div class="cue"><p class="big">${esc(d.m.join(', '))}</p>${readings(d)}</div><div id="wp"></div><div class="act" id="wa"></div></div>`, `<span lang="ja">${d.on[0] || ''}</span> <span class="dim sm">practice</span>`, () => detail(k, back)); writer($('#wp'), d, false, () => { $('#wa').innerHTML = '<button class="btn" id="ga">Write again</button>'; on('ga', practise); }); };
   on('pw', practise);
 }
 
