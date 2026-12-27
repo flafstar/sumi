@@ -129,7 +129,7 @@ function home() {
   const face = BY[p.n[0]] || pick(D.filter(d => !due.has(d.k))) || D[0]; // never show a kanji that is about to be tested
   const count = [p.n.length && `${p.n.length} new kanji`, p.r.length && `${p.r.length} to review`].filter(Boolean).join(', ');
   const [h, sub] = S.pause !== null ? ['Paused', 'Nothing is piling up. Your cards wait exactly where you left them.']
-    : left ? [count, wait > 0 ? `${wait} more wait for another day because of your daily limit.` : 'Write each one, then its words one at a time.']
+    : left ? [count, wait > 0 ? `${wait} more wait for another day because of your daily limit.` : 'Two at a time, a little of each.']
     : ['Done for today', nextText()];
   const main = S.pause !== null ? '<button class="btn go" id="res">Continue studying</button>' : left ? '<button class="btn go" id="go">Start</button>' : newList().length ? '<button class="btn go" id="more">Learn one more</button>' : '';
   show(`<div class="top"><span class="logo" lang="ja">墨</span><h1>Sumi</h1><span class="sp"></span><button class="ico" id="set" aria-label="Settings">${I.gear}</button></div>
@@ -279,6 +279,7 @@ function writer(el, d, guide, done) {
 const ALLW = D.flatMap(d => d.w); for (const w of ALLW) { w.t = plain(w.f); w.r = kana(w.f); }
 const REAL = new Set(ALLW.map(w => w.t));
 const gloss = w => w.g.join(' ').toLowerCase().replace(/\(.*?\)/g, '').split(/[^a-z]+/).filter(x => x.length > 3);
+const KANJI = /[\u3400-\u9fff々]/;
 function question(k, i, type) {
   const d = BY[k], w = d.w[i], word = plain(w.f), right = kana(w.f), q = { k, i, type };
   if (type === 'read') {
@@ -291,18 +292,34 @@ function question(k, i, type) {
     for (const x of shuf(ALLW)) { if (opts.length > 3) break; const g = gloss(x); if (x.p !== w.p || x.t === word || !g.length || seen.some(s => s.some(t => g.includes(t)))) continue; seen.push(g); opts.push({ t: x.g[0] }); }
     return { ...q, cls: 'en', lang: 'en', head: `<p class="dim">What does it mean?</p><div class="w" lang="ja">${esc(word)}</div>`, opts: shuf(opts) };
   }
+  if (type === 'build') { // put the word together from kanji tiles
+    const need = [...word].filter(c => KANJI.test(c)), other = shuf([...new Set([...d.z, ...shuf(D).slice(0, 8).map(x => x.k)])]).filter(c => !word.includes(c));
+    return { ...q, need, word, head: `<p class="dim">Put the word together</p><div class="y" lang="ja">${esc(right)}</div><p>${esc(w.g[0])}</p><div class="w" lang="ja" id="slots"></div>`, opts: shuf([...new Set(need), ...other.slice(0, 6 - new Set(need).size)]).map(t => ({ t })) };
+  }
   const wrong = d.z.map(z => word.replaceAll(k, z)).filter(t => !REAL.has(t));
   for (const x of shuf(D)) { if (wrong.length > 2) break; const t = word.replaceAll(k, x.k); if (x.k !== k && !REAL.has(t) && !wrong.includes(t)) wrong.push(t); }
   return { ...q, cls: 'kj', lang: 'ja', head: `<p class="dim">Which one is written right?</p><div class="y" lang="ja">${esc(right)}</div><p>${esc(w.g[0])}</p>`, opts: shuf([{ t: word, ok: 1 }, ...shuf(wrong).slice(0, 3).map(t => ({ t }))]) };
 }
 function ask(q, done, test) { // test: no feedback, with an "I don't know" button
   const w = BY[q.k].w[q.i], body = $('#body'), s = shuf(w.s); let over = false, c = 1;
-  body.innerHTML = `<div class="q"><div class="ask">${q.head}</div><div class="opts">${q.opts.map((o, n) => `<button class="opt ${q.cls}" lang="${q.lang}" data-n="${n}">${esc(o.t)}</button>`).join('')}</div><div class="after" id="af">${test ? '<div class="row" style="justify-content:center"><button class="btn" id="dk">I don\'t know</button><button class="txt" id="st">End the test here</button></div>' : ''}</div></div>`;
+  body.innerHTML = `<div class="q"><div class="ask">${q.head}</div><div class="opts ${q.need ? 'tiles' : ''}">${q.opts.map((o, n) => `<button class="opt ${q.need ? 'kj' : q.cls}" lang="${q.lang || 'ja'}" data-n="${n}">${esc(o.t)}</button>`).join('')}</div><div class="after" id="af">${test ? '<div class="row" style="justify-content:center"><button class="btn" id="dk">I don\'t know</button><button class="txt" id="st">End the test here</button></div>' : ''}</div></div>`;
   scrollTo(0, 0);
+  const got = [];
+  const slots = () => { let j = 0; $('#slots').textContent = [...q.word].map(c => KANJI.test(c) ? got[j++] || '〇' : c).join(''); };
+  if (q.need) slots();
   const ans = n => {
-    if (over) return; over = true;
-    const ok = !!q.opts[n]?.ok; if (test) return done(ok);
-    body.querySelectorAll('.opt').forEach((b, i) => { b.disabled = true; if (q.opts[i].ok) b.classList.add('r'); else if (i === n) b.classList.add('x'); });
+    if (over) return;
+    let ok = !!q.opts[n]?.ok;
+    if (q.need) {
+      got.push(q.opts[n].t); slots(); if (got.length < q.need.length) return;
+      ok = got.join('') === q.need.join('');
+      body.querySelectorAll('.opt').forEach((b, i) => { b.disabled = true; if (q.need.includes(q.opts[i].t)) b.classList.add('r'); else if (got.includes(q.opts[i].t)) b.classList.add('x'); });
+      $('#slots').textContent = q.word;
+    } else {
+      if (test) return done(ok);
+      body.querySelectorAll('.opt').forEach((b, i) => { b.disabled = true; if (q.opts[i].ok) b.classList.add('r'); else if (i === n) b.classList.add('x'); });
+    }
+    over = true;
     say(plain(w.f), true); if (!ok) navigator.vibrate?.(60);
     const paint = () => {
       $('#af').className = 'after ' + (ok ? 'good' : 'bad');
@@ -312,7 +329,7 @@ function ask(q, done, test) { // test: no feedback, with an "I don't know" butto
     paint(); $('#nx').focus({ preventScroll: true });
   };
   body.querySelectorAll('.opt').forEach(b => b.onclick = () => ans(+b.dataset.n)); on('dk', () => ans(-1));
-  keys = e => { if (/^[1-4]$/.test(e.key) && q.opts[e.key - 1]) ans(e.key - 1); };
+  keys = e => { if (/^[1-6]$/.test(e.key) && q.opts[e.key - 1]) ans(e.key - 1); };
 }
 
 /* ---------- sessions ---------- */
@@ -321,12 +338,12 @@ let slot = null;
 function prog(x) { const p = $('#pr'); if (p) p.style.transform = `scaleX(${Math.min(1, x)})`; }
 function finish(html, extra = '') { prog(1); $('#body').innerHTML = `<div class="q" style="text-align:center">${html}<div class="row" style="justify-content:center;margin-top:24px"><button class="btn go" id="ok">Finish</button>${extra}</div></div>`; $('#body .q').append(CAT.sit()); on('ok', home); }
 function session(p) {
-  const todo = [...p.r.map(k => ['r', k]), ...p.n.map(k => ['n', k])], planned = new Set(p.n), learnt = [], missed = []; let i = 0;
+  const todo = [...p.r.map(k => ['r', k]), ...p.n.flatMap((k, j) => j % 2 ? [] : [['n', p.n.slice(j, j + 2)]])], planned = new Set(p.n), learnt = [], missed = []; let i = 0;
   frame('Today');
   const next = () => {
     prog(i / todo.length); if (i >= todo.length) return mix();
     const [t, k] = todo[i++]; slot = [i - 1, todo.length];
-    if (t === 'n') learn(k, planned, x => { if (x) learnt.push(x); next(); });
+    if (t === 'n') learn(k, planned, x => { learnt.push(...x); next(); });
     else review(k, bad => { if (bad) missed.push(k); grade(k, bad); day().r++; save(); next(); });
   };
   const mix = () => { // one last question for each missed review and, when there are several, each new kanji
@@ -337,45 +354,57 @@ function session(p) {
   };
   next();
 }
-function learn(k, planned, done) {
-  const d = BY[k], b = $('#body');
-  const intro = () => {
+// New kanji go two at a time, a little of each in turn: traced several times before it is asked from memory,
+// and its words arrive one by one, each used straight away.
+function learn(ks, planned, done) {
+  const b = $('#body'), learnt = [];
+  let turn = 0, count = 0, total = 0;
+  const intro = (lane, then) => {
+    const d = BY[lane.k];
     b.innerHTML = `<div class="two"><div><div class="pad"><svg id="an" viewBox="0 0 109 109"></svg></div><div class="msg"><button class="txt" id="ag">Play strokes again</button></div></div><div>${info(d)}<div class="row" style="margin-top:20px"><button class="btn go" id="wr">Write it</button><button class="btn" id="kn">I know this one</button></div></div></div>`;
     scrollTo(0, 0); animate($('#an'), d); bindNote(d);
-    on('ag', () => animate($('#an'), d)); on('wr', () => write(true, lesson));
+    on('ag', () => animate($('#an'), d)); on('wr', () => write(lane.k, true, then));
     on('kn', () => {
-      rec(k).known = 1; save(); toast(`${k} skipped. You can bring it back from All kanji.`);
-      const r = newList().find(x => !planned.has(x)); if (r) { planned.add(r); learn(r, planned, done); } else done(null);
+      rec(lane.k).known = 1; save(); toast(`${lane.k} skipped. You can bring it back from All kanji.`);
+      total -= lane.chunks.flat().length + 1; const at = lanes.indexOf(lane); lanes.splice(at, 1); turn = at;
+      const r = newList().find(x => !planned.has(x)); if (r) { planned.add(r); const l = makeLane(r); lanes.splice(at, 0, l); total += l.chunks.flat().length; }
+      queue = []; go();
     });
   };
-  const write = (guide, then) => {
+  const write = (k, guide, then) => {
+    const d = BY[k];
     b.innerHTML = `<div class="stage"><div class="cue"><p class="big">${esc(d.m.join(', '))}</p>${readings(d)}</div><div id="wp"></div><div id="nxt" class="act"></div></div>`; scrollTo(0, 0);
-    writer($('#wp'), d, guide, () => { $('#nxt').innerHTML = `${guide ? '' : '<button class="btn" id="rw">Write again</button>'}<button class="btn go" id="g">Next</button>`; on('g', then); on('rw', () => write(guide, then)); });
+    writer($('#wp'), d, guide, () => { $('#nxt').innerHTML = `${guide ? '' : '<button class="btn" id="rw">Write again</button>'}<button class="btn go" id="g">Next</button>`; on('g', then); on('rw', () => write(k, guide, then)); });
   };
-  const word = (i, then) => {
-    b.innerHTML = `<div class="q up one"><p class="dim">Word ${i + 1} of ${d.w.length}</p><div style="margin:auto 0">${wordHtml(d.w[i], i)}</div><div class="act"><button class="btn go" id="nw">Next</button></div></div>`; scrollTo(0, 0); bindWords(d); say(plain(d.w[i].f), true); on('nw', then);
+  const word = (k, i, then) => {
+    const d = BY[k];
+    b.innerHTML = `<div class="q up one"><p class="dim">${k} · word ${i + 1} of ${d.w.length}</p><div style="margin:auto 0">${wordHtml(d.w[i], i)}</div><div class="act"><button class="btn go" id="nw">Next</button></div></div>`; scrollTo(0, 0); bindWords(d); say(plain(d.w[i].f), true); on('nw', then);
   };
-  // one word at a time: meet it, use it, come back to an earlier one; writing from memory sits in the middle
-  const lesson = () => {
-    const miss = d.w.map(() => 0), qs = [], Q = (i, type) => question(k, i, type);
-    d.w.forEach((_, i) => {
-      qs.push({ card: i }, Q(i, 'read'));
-      if (i) qs.push(Q(i - 1, 'mean'));
-      if (i === 1) qs.push({ write: 1 });
-    });
-    qs.push(Q(0, 'look'), Q(d.w.length - 1, 'mean'));
-    const total = qs.length;
-    const go = () => {
-      if (slot) prog((slot[0] + Math.max(0, 1 - qs.length / total)) / slot[1]);
-      const q = qs.shift();
-      if (!q) { Object.assign(rec(k), { st: 0, due: today() + STEP[0], lap: 0, miss }); S.next = S.next.filter(x => x !== k); day().n++; save(); return done(k); }
-      if (q.card !== undefined) return word(q.card, go);
-      if (q.write) return write(false, () => { b.innerHTML = ''; go(); });
-      ask(q, ok => { if (!ok) { miss[q.i]++; if (!q.re) qs.push({ ...question(k, q.i, q.type), re: 1 }); } go(); });
-    };
-    go();
+  const makeLane = k => {
+    const d = BY[k], lane = { k, miss: d.w.map(() => 0) };
+    const quiz = (i, type, re) => go => ask(question(k, i, type), ok => { if (!ok) { lane.miss[i]++; if (!re) { extra.push(quiz(i, type, true)); total++; } } go(); });
+    const meet = i => go => word(k, i, go), trace = go => write(k, true, go);
+    const c = [[go => intro(lane, go)], [trace], [meet(0), quiz(0, 'read'), quiz(0, 'mean')], [trace]];
+    for (let i = 1; i < d.w.length; i++) c.push([...(i === 2 ? [go => write(k, false, () => { b.innerHTML = ''; go(); })] : []), meet(i), quiz(i, 'read'), quiz(i - 1, i === 1 ? 'build' : 'mean')]);
+    c.push([quiz(0, 'look'), quiz(d.w.length - 1, 'build'), go => {
+      Object.assign(rec(k), { st: 0, due: today() + STEP[0], lap: 0, miss: lane.miss }); S.next = S.next.filter(x => x !== k); day().n++; save(); learnt.push(k); go();
+    }]);
+    lane.chunks = c; return lane;
   };
-  intro();
+  const lanes = ks.map(makeLane), extra = [];
+  total = lanes.flatMap(l => l.chunks.flat()).length;
+  let queue = [];
+  const go = () => {
+    if (slot) prog((slot[0] + Math.min(1, count / total)) / slot[1]);
+    if (!queue.length && lanes.length) {
+      const at = turn % lanes.length, lane = lanes[at]; queue = [...lane.chunks.shift()];
+      if (lane.chunks.length) turn = at + 1; else { lanes.splice(at, 1); turn = at; }
+    }
+    if (!queue.length) queue = extra.splice(0, 1);
+    const step = queue.shift(); if (!step) return done(learnt);
+    count++; step(go);
+  };
+  go();
 }
 function review(k, done) {
   const d = BY[k], c = rec(k), b = $('#body'); let bad = 0;
