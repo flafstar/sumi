@@ -343,12 +343,17 @@ function session(p) {
   const next = () => {
     prog(i / todo.length); if (i >= todo.length) return mix();
     const [t, k] = todo[i++]; slot = [i - 1, todo.length];
-    if (t === 'n') learn(k, planned, x => { learnt.push(...x); next(); });
+    if (t === 'n') learn(k, planned, x => { learnt.push(...x); i < todo.length && x.length ? rest(x) : next(); });
     else review(k, bad => { if (bad) missed.push(k); grade(k, bad); day().r++; save(); next(); });
   };
-  const mix = () => { // one last question for each missed review and, when there are several, each new kanji
+  const rest = x => { // a stop between lessons
+    prog(i / todo.length);
+    $('#body').innerHTML = `<div class="q" style="text-align:center"><p class="big">Lesson done.</p><p lang="ja" style="font-size:52px;margin-top:14px">${x.join(' ')}</p><div class="row" style="justify-content:center;margin-top:24px"><button class="btn go" id="nl">Next lesson</button><button class="btn" id="sp">Stop here</button></div></div>`;
+    scrollTo(0, 0); $('#body .q').append(CAT.sit()); on('nl', next); on('sp', home);
+  };
+  const mix = () => { // one last question for each missed review
     const any = (k, types) => question(k, Math.random() * BY[k].w.length | 0, pick(types));
-    const qs = [...missed.map(k => any(k, ['read', 'look'])), ...shuf(learnt.length > 1 ? learnt : []).map(k => any(k, ['mean', 'look']))];
+    const qs = [...missed.map(k => any(k, ['read', 'look']))];
     const go = () => { const q = qs.shift(); if (q) return ask(q, go); finish(`<p class="big">That is all for today.</p>${learnt.length ? `<p lang="ja" style="font-size:52px;margin-top:14px">${learnt.join(' ')}</p>` : ''}`, '<button class="btn" id="rd">Read a few sentences</button>'); on('rd', reading); };
     go();
   };
@@ -380,16 +385,16 @@ function learn(ks, planned, done) {
   };
   const word = (k, i, n, then) => {
     const d = BY[k], r = kread(d.w[i], k);
-    b.innerHTML = `<div class="q up one"><p class="dim">${k} · word ${n + 1} of ${d.w.length}${r ? ` · here ${k} is read <b lang="ja">${esc(r)}</b>` : ''}</p><div style="margin:auto 0">${wordHtml(d.w[i], i)}</div><div class="act"><button class="btn go" id="nw">Next</button></div></div>`; scrollTo(0, 0); bindWords(d); say(plain(d.w[i].f), true); on('nw', then);
+    b.innerHTML = `<div class="q up one"><p class="dim">${k} · word ${n + 1} of ${Math.min(2, d.w.length)}${r ? ` · here ${k} is read <b lang="ja">${esc(r)}</b>` : ''}</p><div style="margin:auto 0">${wordHtml(d.w[i], i)}</div><div class="act"><button class="btn go" id="nw">Next</button></div></div>`; scrollTo(0, 0); bindWords(d); say(plain(d.w[i].f), true); on('nw', then);
   };
   const makeLane = k => {
     const d = BY[k], lane = { k, miss: d.w.map(() => 0) };
-    const seen = d.w.map(w => kread(w, k)), order = d.w.map((_, i) => i).sort((x, y) => seen.indexOf(seen[x]) - seen.indexOf(seen[y]));
+    const seen = d.w.map(w => kread(w, k)), order = d.w.map((_, i) => i).sort((x, y) => seen.indexOf(seen[x]) - seen.indexOf(seen[y])).slice(0, 2);
     const quiz = (i, type, re) => go => ask(question(k, i, type), ok => { if (!ok) { lane.miss[i]++; if (!re) { extra.push(quiz(i, type, true)); total++; } } go(); });
-    const meet = n => go => word(k, order[n], n, go), trace = go => write(k, true, go), again = go => write(k, true, go, d.w[order[0]]);
-    const c = [[go => intro(lane, go)], [trace], [meet(0), quiz(order[0], 'read'), quiz(order[0], 'mean')], [again]];
-    for (let i = 1; i < d.w.length; i++) c.push([...(i === 2 ? [go => write(k, false, () => { b.innerHTML = ''; go(); }, d.w[order[0]])] : []), meet(i), quiz(order[i], 'read'), quiz(order[i - 1], i === 1 ? 'build' : 'mean')]);
-    c.push([quiz(order[0], 'look'), quiz(order[d.w.length - 1], 'build'), go => {
+    const meet = n => go => word(k, order[n], n, go), again = go => write(k, true, go, d.w[order[0]]);
+    const c = [[go => intro(lane, go), meet(0), quiz(order[0], 'read')], [quiz(order[0], 'mean'), again]];
+    if (order.length > 1) c.push([meet(1), quiz(order[1], 'read'), quiz(order[0], 'build')]);
+    c.push([go => write(k, false, () => { b.innerHTML = ''; go(); }, d.w[order[0]]), quiz(order[0], 'look'), quiz(order[order.length - 1], 'build'), go => {
       Object.assign(rec(k), { st: 0, due: today() + STEP[0], lap: 0, miss: lane.miss }); S.next = S.next.filter(x => x !== k); day().n++; save(); learnt.push(k); go();
     }]);
     lane.chunks = c; return lane;
